@@ -39,7 +39,7 @@ function rgba(color: THREE.Color, alpha: number) {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-function dotTexture(hex: string) {
+function dotTexture(hex: string, enhanced = false) {
   const size = 128;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
@@ -47,27 +47,38 @@ function dotTexture(hex: string) {
   const c = size / 2;
   const color = new THREE.Color(hex);
 
-  const halo = ctx.createRadialGradient(c, c, size * 0.3, c, c, size * 0.5);
-  halo.addColorStop(0, rgba(color, 0.4));
-  halo.addColorStop(0.5, rgba(color, 0.14));
+  const haloInner = enhanced ? size * 0.22 : size * 0.3;
+  const haloOuter = enhanced ? size * 0.56 : size * 0.5;
+  const haloPeak = enhanced ? 0.58 : 0.4;
+  const halo = ctx.createRadialGradient(c, c, haloInner, c, c, haloOuter);
+  halo.addColorStop(0, rgba(color, haloPeak));
+  halo.addColorStop(0.45, rgba(color, enhanced ? 0.22 : 0.14));
   halo.addColorStop(1, rgba(color, 0));
   ctx.fillStyle = halo;
   ctx.beginPath();
   ctx.arc(c, c, c, 0, TAU);
   ctx.fill();
 
+  if (enhanced) {
+    ctx.strokeStyle = rgba(color, 0.72);
+    ctx.lineWidth = size * 0.028;
+    ctx.beginPath();
+    ctx.arc(c, c, size * 0.38, 0, TAU);
+    ctx.stroke();
+  }
+
   ctx.beginPath();
-  ctx.arc(c, c, size * 0.3, 0, TAU);
-  ctx.fillStyle = "rgba(48, 32, 24, 0.22)";
+  ctx.arc(c, c, enhanced ? size * 0.32 : size * 0.3, 0, TAU);
+  ctx.fillStyle = enhanced ? "rgba(48, 32, 24, 0.28)" : "rgba(48, 32, 24, 0.22)";
   ctx.fill();
 
   ctx.beginPath();
-  ctx.arc(c, c, size * 0.285, 0, TAU);
+  ctx.arc(c, c, enhanced ? size * 0.305 : size * 0.285, 0, TAU);
   ctx.fillStyle = "rgba(255, 253, 249, 0.97)";
   ctx.fill();
 
   ctx.beginPath();
-  ctx.arc(c, c, size * 0.185, 0, TAU);
+  ctx.arc(c, c, enhanced ? size * 0.21 : size * 0.185, 0, TAU);
   ctx.fillStyle = rgba(color, 1);
   ctx.fill();
 
@@ -76,16 +87,16 @@ function dotTexture(hex: string) {
   return texture;
 }
 
-function ringTexture() {
+function ringTexture(enhanced = false) {
   const size = 128;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext("2d")!;
   const c = size / 2;
-  ctx.strokeStyle = "rgba(255, 255, 255, 1)";
-  ctx.lineWidth = size * 0.035;
+  ctx.strokeStyle = enhanced ? "rgba(255, 255, 255, 0.98)" : "rgba(255, 255, 255, 1)";
+  ctx.lineWidth = size * (enhanced ? 0.048 : 0.035);
   ctx.beginPath();
-  ctx.arc(c, c, size * 0.42, 0, TAU);
+  ctx.arc(c, c, size * (enhanced ? 0.44 : 0.42), 0, TAU);
   ctx.stroke();
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -99,7 +110,8 @@ function ringTexture() {
  */
 export class HotspotLayer {
   private markers: Marker[] = [];
-  private ring = ringTexture();
+  private ring: THREE.CanvasTexture;
+  private variant: "standard" | "report";
   private group = new THREE.Group();
   private pixelScale = 0.021;
   private time = 0;
@@ -117,13 +129,19 @@ export class HotspotLayer {
   private readonly localCamera = new THREE.Vector3();
   private readonly lift = new THREE.Vector3();
 
-  constructor() {
-    this.group.name = "hotspot-layer";
-    this.group.renderOrder = 10;
+  constructor(name = "hotspot-layer", options: { variant?: "standard" | "report" } = {}) {
+    this.variant = options.variant ?? "standard";
+    this.ring = ringTexture(this.variant === "report");
+    this.group.name = name;
+    this.group.renderOrder = this.variant === "report" ? 12 : 10;
   }
 
   get list(): readonly Marker[] {
     return this.markers;
+  }
+
+  setVisible(visible: boolean) {
+    this.group.visible = visible;
   }
 
   attach(pivot: THREE.Group, hotspots: Hotspot[], meshes: THREE.Mesh[]) {
@@ -134,7 +152,7 @@ export class HotspotLayer {
     hotspots.forEach((hotspot, index) => {
       const dot = new THREE.Sprite(
         new THREE.SpriteMaterial({
-          map: dotTexture(hotspot.color),
+          map: dotTexture(hotspot.color, this.variant === "report"),
           transparent: true,
           depthWrite: false,
           depthTest: true,
@@ -148,7 +166,7 @@ export class HotspotLayer {
         }),
       );
       dot.position.copy(anchors[index]);
-      dot.renderOrder = 11;
+      dot.renderOrder = this.variant === "report" ? 13 : 11;
 
       const pulse = new THREE.Sprite(
         new THREE.SpriteMaterial({
@@ -163,7 +181,7 @@ export class HotspotLayer {
         }),
       );
       pulse.position.copy(anchors[index]);
-      pulse.renderOrder = 10;
+      pulse.renderOrder = this.variant === "report" ? 12 : 10;
 
       this.group.add(pulse, dot);
       this.markers.push({ hotspot, dot, pulse, anchor: anchors[index].clone(), opacity: 0, emphasis: 0 });
@@ -190,10 +208,11 @@ export class HotspotLayer {
   }
 
   private applyScale() {
+    const emphasisBoost = this.variant === "report" ? 0.42 : 0.3;
     this.markers.forEach((marker) => {
       // Dots keep most of their size as they fade so they stay readable right
       // up to the silhouette instead of shrinking into specks.
-      const scale = this.pixelScale * (1 + marker.emphasis * 0.3) * (0.74 + 0.26 * marker.opacity);
+      const scale = this.pixelScale * (1 + marker.emphasis * emphasisBoost) * (0.74 + 0.26 * marker.opacity);
       marker.dot.scale.setScalar(scale);
     });
   }
@@ -204,7 +223,7 @@ export class HotspotLayer {
    * has to schedule another frame.
    */
   update(camera: THREE.Camera, delta: number, selectedId: string | null, hoveredId: string | null) {
-    if (!this.markers.length) return true;
+    if (!this.markers.length || !this.group.visible) return true;
     this.time += delta;
     this.group.updateWorldMatrix(true, false);
     this.group.getWorldPosition(this.center);
@@ -259,15 +278,24 @@ export class HotspotLayer {
       } else if (marker.emphasis > 0.01) {
         marker.pulse.material.color.set(marker.hotspot.color);
         marker.pulse.visible = true;
+        const pulseScale = this.variant === "report" ? 1.35 : 1.15;
+        const pulseBeat = this.variant === "report" ? 1.95 : 1.5;
         if (beating || marker.hotspot.id === hoveredId) {
           const beat = (this.time * 0.75) % 1;
           marker.pulse.material.opacity = marker.emphasis * marker.opacity * (1 - beat) * 0.85;
-          marker.pulse.scale.setScalar(this.pixelScale * (1.15 + beat * 1.5));
+          marker.pulse.scale.setScalar(this.pixelScale * (pulseScale + beat * pulseBeat));
           settled = false;
         } else {
-          marker.pulse.material.opacity = marker.emphasis * marker.opacity * 0.42;
-          marker.pulse.scale.setScalar(this.pixelScale * 1.6);
+          marker.pulse.material.opacity = marker.emphasis * marker.opacity * (this.variant === "report" ? 0.52 : 0.42);
+          marker.pulse.scale.setScalar(this.pixelScale * (this.variant === "report" ? 1.85 : 1.6));
         }
+      } else if (this.variant === "report" && marker.opacity > 0.2) {
+        marker.pulse.material.color.set(marker.hotspot.color);
+        marker.pulse.visible = true;
+        const beat = (this.time * 0.55) % 1;
+        marker.pulse.material.opacity = marker.opacity * (0.22 + (1 - beat) * 0.38);
+        marker.pulse.scale.setScalar(this.pixelScale * (1.55 + beat * 0.95));
+        settled = false;
       } else if (marker.pulse.visible) {
         marker.pulse.material.color.set(marker.hotspot.color);
         marker.pulse.visible = false;
@@ -278,9 +306,11 @@ export class HotspotLayer {
   }
 
   /** Screen-space picking: six projections, no mesh raycast. */
-  pick(x: number, y: number, camera: THREE.Camera, width: number, height: number, radius = 24) {
+  pick(x: number, y: number, camera: THREE.Camera, width: number, height: number, radius?: number) {
+    const pickRadius = radius ?? (this.variant === "report" ? 30 : 24);
+    if (!this.group.visible) return null;
     let best: Marker | null = null;
-    let bestDistance = radius;
+    let bestDistance = pickRadius;
     for (const marker of this.markers) {
       if (marker.opacity < 0.35) continue;
       marker.dot.getWorldPosition(this.projected).project(camera as THREE.PerspectiveCamera);

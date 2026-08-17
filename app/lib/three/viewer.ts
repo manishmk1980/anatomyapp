@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import gsap from "gsap";
 import type { Hotspot } from "../../i18n/merge";
+import type { LiverReportVisualState } from "../liver-report-visual";
 import { AnatomyAssetManager, type LoadedOrgan } from "./loaders";
 import { HotspotLayer } from "./hotspots";
 
@@ -15,6 +16,7 @@ type ViewerCallbacks = {
 };
 
 const DOT_PIXELS = 34;
+const REPORT_DOT_PIXELS = 44;
 const CAMERA_FOV = 34;
 const DEPTH_PREPASS = "depth-prepass";
 const PLINTH_Y = -2.5;
@@ -23,6 +25,26 @@ const PLINTH_TOP = PLINTH_Y + 0.17;
  *  rather than an edge-on band across the background. */
 const HOME_CAMERA = { x: 0, y: 1.05, z: 8.2 };
 const HOME_TARGET = { x: 0, y: 0.02, z: 0 };
+const REPORT_TINT = new THREE.Color("#d4a24a");
+const REPORT_EMISSIVE = new THREE.Color("#c4923a");
+
+type MaterialSnapshot = {
+  material: THREE.MeshStandardMaterial;
+  color: THREE.Color;
+  emissive: THREE.Color;
+  emissiveIntensity: number;
+};
+
+function reportMarkerToHotspot(marker: LiverReportVisualState["markers"][number]): Hotspot {
+  return {
+    id: marker.id,
+    ta: marker.label,
+    position: marker.position,
+    color: marker.color,
+    label: marker.label,
+    detail: marker.detail,
+  };
+}
 
 export class AnatomyViewer {
   private renderer: THREE.WebGLRenderer;
@@ -31,6 +53,7 @@ export class AnatomyViewer {
   private controls: OrbitControls;
   private assets: AnatomyAssetManager;
   private hotspots = new HotspotLayer();
+  private reportLayer = new HotspotLayer("report-hotspot-layer", { variant: "report" });
   private callbacks: ViewerCallbacks;
   private container: HTMLElement;
   private organ: LoadedOrgan | null = null;
@@ -73,6 +96,9 @@ export class AnatomyViewer {
   private quizMode = false;
   private authoring = false;
   private authorRaycaster = new THREE.Raycaster();
+  private reportState: LiverReportVisualState | null = null;
+  private reportViewEnabled = false;
+  private reportSnapshots: MaterialSnapshot[] = [];
 
   constructor(container: HTMLElement, callbacks: ViewerCallbacks) {
     this.container = container;
@@ -256,6 +282,7 @@ export class AnatomyViewer {
       this.fadeTween?.kill();
       this.fadeTween = null;
       this.setDepthPrepass(outgoing, false);
+      this.clearReportVisuals(false);
       this.hotspots.clear();
       this.busy(0.8);
       await gsap.to(outgoing.pivot.scale, {
@@ -401,6 +428,7 @@ export class AnatomyViewer {
 
     if (!this.hotspots.update(this.camera, delta, this.selectedId, this.hoveredId)) this.dirty = true;
     else this.dirty = false;
+    if (!this.reportLayer.update(this.camera, delta, this.selectedId, this.hoveredId)) this.dirty = true;
     if (now < this.busyUntil) this.dirty = true;
 
     this.positionCallout();
@@ -436,6 +464,7 @@ export class AnatomyViewer {
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(this.width, this.height, false);
     this.hotspots.setPixelSize(DOT_PIXELS, this.height, CAMERA_FOV);
+    this.reportLayer.setPixelSize(REPORT_DOT_PIXELS, this.height, CAMERA_FOV);
     this.dirty = true;
   }
 
@@ -473,7 +502,9 @@ export class AnatomyViewer {
       return;
     }
 
-    const marker = this.hotspots.pick(event.offsetX, event.offsetY, this.camera, this.width, this.height);
+    const marker =
+      (!this.quizMode && this.reportLayer.pick(event.offsetX, event.offsetY, this.camera, this.width, this.height)) ||
+      this.hotspots.pick(event.offsetX, event.offsetY, this.camera, this.width, this.height);
     if (this.quizMode) {
       // Every press counts as an answer, so no toggling and no sticky selection.
       if (marker) this.callbacks.onPick?.(marker.hotspot);
@@ -541,7 +572,9 @@ export class AnatomyViewer {
     const probe = this.hoverProbe;
     this.hoverProbe = null;
     if (!probe) return;
-    const marker = this.hotspots.pick(probe.x, probe.y, this.camera, this.width, this.height);
+    const marker =
+      this.reportLayer.pick(probe.x, probe.y, this.camera, this.width, this.height) ||
+      this.hotspots.pick(probe.x, probe.y, this.camera, this.width, this.height);
     const id = marker?.hotspot.id ?? null;
     if (id === this.hoveredId) return;
     this.hoveredId = id;
@@ -553,7 +586,9 @@ export class AnatomyViewer {
     if (this.selectedId === id) return;
     this.selectedId = id;
     this.busy(0.4);
-    const marker = this.hotspots.list.find((item) => item.hotspot.id === id);
+    const marker =
+      this.hotspots.list.find((item) => item.hotspot.id === id) ??
+      this.reportLayer.list.find((item) => item.hotspot.id === id);
     this.callbacks.onSelect(marker?.hotspot ?? null);
   }
 
@@ -571,7 +606,9 @@ export class AnatomyViewer {
 
   private positionCallout() {
     if (!this.calloutEl || !this.selectedId) return;
-    const point = this.hotspots.screenPosition(this.selectedId, this.camera, this.width, this.height);
+    const point =
+      this.hotspots.screenPosition(this.selectedId, this.camera, this.width, this.height) ??
+      this.reportLayer.screenPosition(this.selectedId, this.camera, this.width, this.height);
     if (!point) return;
     this.calloutEl.style.transform = `translate3d(${Math.round(point.x)}px, ${Math.round(point.y)}px, 0)`;
     this.calloutEl.dataset.side = point.x > this.width * 0.6 ? "left" : "right";
@@ -664,6 +701,81 @@ export class AnatomyViewer {
     return enabled;
   }
 
+  // ---------------------------------------------------------- liver report
+
+  setReportVisualState(state: LiverReportVisualState | null) {
+    if (this.selectedId?.startsWith("report-")) this.select(null);
+    this.reportState = state?.applied ? state : null;
+    this.applyReportVisuals();
+  }
+
+  setReportViewEnabled(enabled: boolean) {
+    this.reportViewEnabled = enabled;
+    if (!enabled && this.selectedId?.startsWith("report-")) this.select(null);
+    this.applyReportVisuals();
+  }
+
+  clearReportVisualState() {
+    this.clearReportVisuals(true);
+    this.dirty = true;
+  }
+
+  private clearReportVisuals(forgetState: boolean) {
+    this.restoreReportMaterials();
+    this.reportLayer.clear();
+    if (this.selectedId?.startsWith("report-")) this.select(null);
+    if (forgetState) this.reportState = null;
+  }
+
+  private applyReportVisuals() {
+    this.restoreReportMaterials();
+    this.reportLayer.clear();
+    if (!this.organ || !this.reportState?.applied || !this.reportViewEnabled) {
+      this.reportLayer.setVisible(false);
+      this.dirty = true;
+      return;
+    }
+
+    if (this.reportState.markers.length) {
+      this.reportLayer.attach(
+        this.organ.pivot,
+        this.reportState.markers.map(reportMarkerToHotspot),
+        this.organ.meshes,
+      );
+      this.reportLayer.setPixelSize(REPORT_DOT_PIXELS, this.height, CAMERA_FOV);
+    }
+    this.reportLayer.setVisible(true);
+    if (this.reportState.tissueAlert) this.applyTissueTint();
+    this.busy(0.4);
+  }
+
+  private applyTissueTint() {
+    if (!this.organ || this.reportSnapshots.length) return;
+    for (const material of this.materials(this.organ)) {
+      if (!(material instanceof THREE.MeshStandardMaterial)) continue;
+      this.reportSnapshots.push({
+        material,
+        color: material.color.clone(),
+        emissive: material.emissive.clone(),
+        emissiveIntensity: material.emissiveIntensity,
+      });
+      material.color.lerp(REPORT_TINT, 0.2);
+      material.emissive.copy(REPORT_EMISSIVE);
+      material.emissiveIntensity = 0.16;
+    }
+    this.dirty = true;
+  }
+
+  private restoreReportMaterials() {
+    for (const snapshot of this.reportSnapshots) {
+      snapshot.material.color.copy(snapshot.color);
+      snapshot.material.emissive.copy(snapshot.emissive);
+      snapshot.material.emissiveIntensity = snapshot.emissiveIntensity;
+    }
+    this.reportSnapshots = [];
+    this.dirty = true;
+  }
+
   dispose() {
     this.disposed = true;
     this.loadRequest += 1;
@@ -682,7 +794,9 @@ export class AnatomyViewer {
     canvas.removeEventListener("pointerleave", this.onPointerLeave);
     canvas.removeEventListener("keydown", this.onKeyDown);
 
+    this.restoreReportMaterials();
     this.hotspots.dispose();
+    this.reportLayer.dispose();
     this.depthMaterial.dispose();
     this.assets.dispose();
     this.scene.environment?.dispose();

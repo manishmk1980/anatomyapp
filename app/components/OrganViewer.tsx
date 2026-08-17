@@ -17,6 +17,7 @@ import {
 import type { Hotspot, Organ } from "../i18n/merge";
 import { format, type UiDictionary } from "../i18n/types";
 import type { AnatomyViewer } from "../lib/three/viewer";
+import { EMPTY_LIVER_REPORT_VISUAL, type LiverReportVisualState } from "../lib/liver-report-visual";
 
 type Props = {
   organ: Organ;
@@ -27,6 +28,7 @@ type Props = {
   onCompare: () => void;
   quizActive: boolean;
   onQuizExit: () => void;
+  reportVisual?: LiverReportVisualState;
 };
 
 /** Fisher–Yates. The quiz asks for every structure once, in a fresh order. */
@@ -162,17 +164,35 @@ function useAuthoringFlag() {
   );
 }
 
-export function OrganViewer({ organ, t, autoRotate, onAutoRotate, compare, onCompare, quizActive, onQuizExit }: Props) {
+export function OrganViewer({
+  organ,
+  t,
+  autoRotate,
+  onAutoRotate,
+  compare,
+  onCompare,
+  quizActive,
+  onQuizExit,
+  reportVisual = EMPTY_LIVER_REPORT_VISUAL,
+}: Props) {
   const mountRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<AnatomyViewer | null>(null);
   const organRef = useRef(organ);
   const autoRotateRef = useRef(autoRotate);
   const canvasLabelRef = useRef(t.viewer.canvas);
+  const reportVisualRef = useRef(reportVisual);
+  const reportViewRef = useRef(true);
   const [selected, setSelected] = useState<Hotspot | null>(null);
   const [loading, setLoading] = useState(true);
   const [progress, setProgress] = useState(0);
   const [slowLoad, setSlowLoad] = useState(false);
   const [activeTool, setActiveTool] = useState<string | null>(null);
+  const [reportViewEnabled, setReportViewEnabled] = useState(true);
+  const [appliedVisual, setAppliedVisual] = useState(reportVisual);
+  if (reportVisual !== appliedVisual) {
+    setAppliedVisual(reportVisual);
+    if (reportVisual.applied) setReportViewEnabled(true);
+  }
 
   // Opt-in coordinate probe for placing hotspots — not a user-facing feature.
   const authoring = useAuthoringFlag();
@@ -208,6 +228,14 @@ export function OrganViewer({ organ, t, autoRotate, onAutoRotate, compare, onCom
   }, [autoRotate]);
 
   useEffect(() => {
+    reportVisualRef.current = reportVisual;
+  }, [reportVisual]);
+
+  useEffect(() => {
+    reportViewRef.current = reportViewEnabled;
+  }, [reportViewEnabled]);
+
+  useEffect(() => {
     canvasLabelRef.current = t.viewer.canvas;
     viewerRef.current?.setCanvasLabel(t.viewer.canvas);
   }, [t.viewer.canvas]);
@@ -233,7 +261,12 @@ export function OrganViewer({ organ, t, autoRotate, onAutoRotate, compare, onCom
       viewer.setAutoRotate(autoRotateRef.current);
       viewer.setAuthoring(authoringRef.current);
       const current = organRef.current;
-      viewer.setOrgan(current.model, current.hotspots, current.accent).catch(() => {
+      viewer.setOrgan(current.model, current.hotspots, current.accent).then(() => {
+        if (cancelled) return;
+        const visual = reportVisualRef.current;
+        viewer.setReportVisualState(visual.applied ? visual : null);
+        viewer.setReportViewEnabled(reportViewRef.current && visual.applied);
+      }).catch(() => {
         setLoading(false);
         setProgress(0);
       });
@@ -247,7 +280,14 @@ export function OrganViewer({ organ, t, autoRotate, onAutoRotate, compare, onCom
   }, []);
 
   useEffect(() => {
-    viewerRef.current?.setOrgan(organ.model, organ.hotspots, organ.accent).catch(() => {
+    viewerRef.current?.setOrgan(organ.model, organ.hotspots, organ.accent).then(() => {
+      const viewer = viewerRef.current;
+      if (!viewer) return;
+      const visual = reportVisualRef.current;
+      const live = visual.applied && organ.id === "liver";
+      viewer.setReportVisualState(live ? visual : null);
+      viewer.setReportViewEnabled(reportViewRef.current && live);
+    }).catch(() => {
       setLoading(false);
       setProgress(0);
     });
@@ -258,6 +298,12 @@ export function OrganViewer({ organ, t, autoRotate, onAutoRotate, compare, onCom
   useEffect(() => viewerRef.current?.setAutoRotate(autoRotate && !quizActive), [autoRotate, quizActive]);
   useEffect(() => viewerRef.current?.setQuizMode(quizActive), [quizActive]);
   useEffect(() => viewerRef.current?.setAuthoring(authoring), [authoring]);
+  useEffect(() => {
+    viewerRef.current?.setReportVisualState(reportVisual.applied ? reportVisual : null);
+  }, [reportVisual]);
+  useEffect(() => {
+    viewerRef.current?.setReportViewEnabled(reportViewEnabled && reportVisual.applied && organ.id === "liver");
+  }, [reportViewEnabled, reportVisual.applied, organ.id]);
 
 
   // The viewer drives the callout's position directly, so a spinning model
@@ -312,6 +358,58 @@ export function OrganViewer({ organ, t, autoRotate, onAutoRotate, compare, onCom
         ))}
       </div>
 
+      {organ.id === "liver" && reportVisual.applied && !quizActive && (
+        <div className="report-view-controls">
+          <div className="report-view-toggle" role="tablist" aria-label="Liver view mode">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!reportViewEnabled}
+              className={!reportViewEnabled ? "active" : ""}
+              onClick={() => setReportViewEnabled(false)}
+            >
+              Standard anatomy
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={reportViewEnabled}
+              className={reportViewEnabled ? "active" : ""}
+              onClick={() => setReportViewEnabled(true)}
+            >
+              Report-linked view
+            </button>
+          </div>
+          {reportViewEnabled && (
+            <>
+              <div className="report-view-legend-card">
+                <h4 className="report-view-legend-title">Active report-linked indicators</h4>
+                <ul className="report-view-legend">
+                  <li className={reportVisual.tissueAlert ? "active" : "inactive"}>
+                    <i className="report-swatch tissue" aria-hidden />
+                    <span>Liver-cell related marker</span>
+                  </li>
+                  <li className={reportVisual.bileFlowAlert ? "active" : "inactive"}>
+                    <i className="report-swatch bile" aria-hidden />
+                    <span>Bile-flow related marker</span>
+                  </li>
+                  <li className={reportVisual.functionAlert ? "active" : "inactive"}>
+                    <i className="report-swatch function" aria-hidden />
+                    <span>Function alert</span>
+                  </li>
+                </ul>
+              </div>
+              {reportVisual.functionAlert && (
+                <p className="report-function-badge" role="status">
+                  A production or function related result is outside the range you entered. This is a
+                  viewer reminder only and does not locate a structure on the model.
+                </p>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
       {!quizActive && (
       <aside className="tip-note" aria-label={t.viewer.tip}>
         <span><Sparkles size={15} /> {t.viewer.tip}</span>
@@ -321,7 +419,7 @@ export function OrganViewer({ organ, t, autoRotate, onAutoRotate, compare, onCom
 
       {selected && !quizActive && (
         <div className="hotspot-callout" ref={calloutRef} data-side="right">
-          <div className="callout-body" style={{ "--hotspot-color": selected.color } as React.CSSProperties}>
+          <div className={`callout-body${selected.id.startsWith("report-") ? " report-callout" : ""}`} style={{ "--hotspot-color": selected.color } as React.CSSProperties}>
             <button className="callout-close" type="button" onClick={() => viewerRef.current?.clearSelection()} aria-label={t.modal.close}>
               <X size={13} />
             </button>

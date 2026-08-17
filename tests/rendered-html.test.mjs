@@ -47,19 +47,37 @@ test("server-renders the anatomy application shell", async () => {
 });
 
 test("liver report source includes required educational copy", async () => {
-  const [panel, anatomyApp] = await Promise.all([
+  const [panel, anatomyApp, dialog, popover] = await Promise.all([
     readFile(new URL("../app/components/LiverReportPanel.tsx", import.meta.url), "utf8"),
     readFile(new URL("../app/components/AnatomyApp.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/components/LiverReportDialog.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/components/InfoPopover.tsx", import.meta.url), "utf8"),
   ]);
 
   assert.match(panel, /My Liver Report/);
   assert.match(panel, /This tool explains values using the reference ranges entered from your report/);
   assert.match(panel, /does not[\s\S]*diagnose a condition or replace advice from a qualified healthcare professional/);
   assert.match(panel, /Questions to discuss with your doctor/);
+  assert.match(panel, /Apply report to 3D liver/);
   assert.match(anatomyApp, /My Liver Report/);
   assert.match(anatomyApp, /role="tablist"/);
   assert.match(anatomyApp, /aria-selected/);
-
+  assert.match(anatomyApp, /LiverReportEntryDialog/);
+  assert.match(anatomyApp, /LiverReportCompactSummary/);
+  assert.doesNotMatch(anatomyApp, /openLiverReportDialog\(liverReportTabRef/);
+  assert.doesNotMatch(anatomyApp, /if \(mode === "report"\) openLiverReportDialog/);
+  assert.match(dialog, /role="dialog"/);
+  assert.match(dialog, /aria-modal="true"/);
+  assert.match(dialog, /focusin/);
+  assert.match(dialog, /focusReturnTarget/);
+  assert.match(panel, /Open liver report/);
+  assert.match(panel, /Edit report/);
+  assert.match(panel, /Completed tests/);
+  assert.match(panel, /Abnormal results/);
+  assert.match(panel, /InfoPopover id=\{test\.id\}/);
+  assert.match(popover, /About \$\{title\}/);
+  assert.match(popover, /What this test relates to/);
+  assert.doesNotMatch(panel, /<p>\{test\.explanation\}<\/p>/);
   assert.doesNotMatch(panel, /you have liver disease|Your liver is damaged|This confirms/i);
 });
 

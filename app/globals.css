@@ -1,15 +1,30 @@
 @import "tailwindcss";
 
 :root {
-  --ink: #2f2a27;
-  --muted: #8d847c;
-  --canvas: #f7f0e7;
-  --paper: rgba(255, 251, 244, 0.82);
-  --line: rgba(117, 91, 70, 0.18);
+  --ink: #2f2a26;
+  --muted: #6f685f;
+  --canvas: #f7f4ef;
+  --paper: rgba(255, 253, 252, 0.88);
+  --line: rgba(217, 211, 203, 0.85);
+  --panel-border: #d9d3cb;
   --coral: #eb7c6b;
   --lavender: #8d6bcc;
   --sage: #769d74;
   --shadow: 0 18px 48px rgba(87, 62, 43, 0.06);
+  --clinical: #2e7d8a;
+  --clinical-hover: #256773;
+  --clinical-soft: #e7f3f5;
+  --status-within-text: #2f7a52;
+  --status-within-bg: #e7f6ec;
+  --status-range-text: #a46416;
+  --status-range-bg: #fbeedb;
+  --status-attention-text: #8f3e2e;
+  --status-attention-bg: #f9e3de;
+  --status-incomplete-text: #6f685f;
+  --status-incomplete-bg: #efeae3;
+  --marker-tissue: #d7963a;
+  --marker-bile: #c97b2b;
+  --marker-function: #2e7d8a;
 }
 
 * { box-sizing: border-box; }
@@ -21,7 +36,7 @@ body {
   min-width: 320px;
   background:
     radial-gradient(circle at 48% 22%, rgba(255, 255, 255, 0.96), transparent 34%),
-    linear-gradient(135deg, #f7f1e8, #fdf9f2 48%, #f2e9dd);
+    linear-gradient(135deg, #f7f4ef, #fdfbf8 48%, #f2ece4);
   color: var(--ink);
   font-family: var(--font-sans), sans-serif;
   font-size: 14px;
@@ -380,204 +395,466 @@ button:focus-visible, input:focus-visible, canvas:focus-visible {
   gap: 6px;
   margin-bottom: 14px;
   padding: 4px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--panel-border);
   border-radius: 12px;
-  background: rgba(255,255,255,.22);
+  background: rgba(255, 255, 255, 0.42);
 }
 .info-panel-tabs button {
   flex: 1;
-  min-height: 40px;
+  min-height: 42px;
   border: 0;
   border-radius: 9px;
   background: transparent;
   cursor: pointer;
-  font: 500 11px var(--font-serif), serif;
-  letter-spacing: .04em;
+  font: 500 14px var(--font-serif), serif;
+  letter-spacing: .02em;
 }
 .info-panel-tabs button.active {
-  background: rgba(238,124,106,.12);
-  box-shadow: inset 0 0 0 1px rgba(215,112,91,.18);
-  color: #b85a4a;
+  background: var(--clinical-soft);
+  box-shadow: inset 0 0 0 1px rgba(46, 125, 138, 0.22);
+  color: var(--clinical-hover);
 }
 .info-panel.liver-report-mode {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  background: #fffdfc;
+  border-color: var(--panel-border);
 }
 
-@media (min-width: 1041px) {
-  .workspace.report-mode .liver-report-row,
-  .workspace.report-mode .liver-report-row-head {
-    grid-template-columns: repeat(4, minmax(64px, 1fr)) minmax(96px, auto) 40px;
-    grid-template-areas: "result unit min max status clear";
-    align-items: center;
-  }
-  .workspace.report-mode .liver-report-row {
-    grid-template-areas:
-      "heading heading heading heading heading heading"
-      "result unit min max status clear";
-    align-items: start;
-  }
-  .workspace.report-mode .liver-report-row-head span:first-child { display: none; }
-  .workspace.report-mode .liver-report-test {
-    grid-area: heading;
-    display: flex;
-    gap: 10px;
-    align-items: flex-start;
-    padding-bottom: 4px;
-  }
-  .workspace.report-mode .liver-report-test strong {
-    flex: none;
-    width: 72px;
-  }
-  .workspace.report-mode .liver-report-test p {
-    margin: 0;
-    flex: 1;
-    min-width: 0;
-  }
-  .workspace.report-mode .liver-report-input-result { grid-area: result; }
-  .workspace.report-mode .liver-report-input-unit { grid-area: unit; }
-  .workspace.report-mode .liver-report-input-min { grid-area: min; }
-  .workspace.report-mode .liver-report-input-max { grid-area: max; }
-  .workspace.report-mode .liver-report-status {
-    grid-area: status;
-    white-space: nowrap;
-    padding: 0 8px;
-  }
-  .workspace.report-mode .liver-report-clear { grid-area: clear; }
+.liver-report-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(52, 39, 30, 0.28);
+  backdrop-filter: blur(8px);
+}
+.liver-report-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(92vw, 1200px);
+  height: min(90vh, 850px);
+  max-height: min(90vh, 850px);
+  border: 1px solid var(--panel-border);
+  border-radius: 22px;
+  background: #fffdfc;
+  box-shadow: 0 30px 90px rgba(63, 42, 28, 0.22);
+  overflow: hidden;
+  animation: modal-in .35s cubic-bezier(.2,.85,.3,1);
+}
+.liver-report-dialog-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--panel-border);
+  background: rgba(255, 253, 252, 0.96);
+  backdrop-filter: blur(10px);
+}
+.liver-report-dialog-header-copy {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--clinical);
+}
+.liver-report-dialog-header-copy h2 {
+  margin: 0;
+  font: 500 24px/1.15 var(--font-serif), serif;
+  letter-spacing: -.01em;
+  text-transform: none;
+  color: var(--ink);
+}
+.liver-report-dialog-tagline {
+  margin: 6px 0 0;
+  font: 500 14px/1.45 var(--font-serif), serif;
+  color: var(--muted);
+}
+.liver-report-dialog-close {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--panel-border);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.55);
+  cursor: pointer;
+  color: var(--muted);
+}
+.liver-report-dialog-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 20px 20px;
+  scrollbar-width: thin;
+}
+.liver-report-dialog-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 20px 18px;
+  border-top: 1px solid var(--panel-border);
+  background: rgba(255, 253, 252, 0.96);
+  backdrop-filter: blur(10px);
+}
+.liver-report-dialog-cancel {
+  min-height: 46px;
+  padding: 0 18px;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.48);
+  cursor: pointer;
+  font: 500 14px var(--font-serif), serif;
+  color: var(--muted);
+}
+.liver-report-dialog-apply {
+  width: auto;
+  min-width: min(100%, 320px);
+}
+.liver-report-dialog-copy .liver-report-intro {
+  margin-top: 0;
 }
 
-.liver-report-panel {
+.info-popover-root {
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+}
+.info-popover-trigger {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--panel-border);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.62);
+  cursor: pointer;
+  color: var(--clinical);
+}
+.info-popover-trigger[aria-expanded="true"] {
+  background: var(--clinical-soft);
+  color: var(--clinical-hover);
+  box-shadow: inset 0 0 0 1px rgba(46, 125, 138, 0.22);
+}
+.info-popover-panel {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 8px);
+  inset-inline-start: 0;
+  width: min(280px, calc(100vw - 32px));
+  padding: 12px 14px;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  background: #fffdfc;
+  box-shadow: 0 14px 36px rgba(75, 54, 40, 0.16);
+}
+.info-popover-kicker {
+  margin: 0 0 4px;
+  font: 600 12px var(--font-serif), serif;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--muted);
+}
+.info-popover-title {
+  display: block;
+  margin: 0 0 8px;
+  font: 600 15px/1.25 var(--font-serif), serif;
+  color: var(--ink);
+}
+.info-popover-body {
+  margin: 0;
+  font: 500 14px/1.45 var(--font-serif), serif;
+  color: var(--ink);
+}
+
+.liver-report-test {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.liver-report-test strong {
+  flex: none;
+}
+
+.liver-report-compact {
   display: flex;
   flex-direction: column;
   gap: 16px;
   min-width: 0;
 }
-.liver-report-header h2 {
+.liver-report-compact-header h2 {
   margin: 0;
-  font: 500 22px/1.1 var(--font-serif), serif;
+  font: 500 22px/1.15 var(--font-serif), serif;
   letter-spacing: -.01em;
   text-transform: none;
+  color: var(--ink);
+}
+.liver-report-compact-intro {
+  margin: 10px 0 0;
+  font: 500 14px/1.5 var(--font-serif), serif;
+  color: var(--ink);
+}
+.liver-report-compact-empty,
+.liver-report-compact-applied {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.liver-report-open-btn {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(110deg, var(--clinical), var(--clinical-hover));
+  color: white;
+  cursor: pointer;
+  box-shadow: 0 10px 24px rgba(46, 125, 138, 0.22);
+  font: 600 14px var(--font-serif), serif;
+}
+.liver-report-open-btn:hover {
+  background: linear-gradient(110deg, var(--clinical-hover), #1f5963);
+}
+.liver-report-compact-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+  margin: 0;
+}
+.liver-report-compact-meta div {
+  padding: 10px 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.55);
+}
+.liver-report-compact-meta dt {
+  margin: 0 0 4px;
+  font: 600 13px var(--font-serif), serif;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--muted);
+}
+.liver-report-compact-meta dd {
+  margin: 0;
+  font: 500 14px/1.35 var(--font-serif), serif;
+  color: var(--ink);
+}
+.liver-report-compact-counts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.liver-report-compact-counts li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--panel-border);
+  background: rgba(255, 255, 255, 0.72);
+}
+.liver-report-compact-indicators h3,
+.liver-report-compact-abnormal h3 {
+  margin: 0 0 8px;
+  font: 600 14px var(--font-serif), serif;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--muted);
+}
+.liver-report-compact-indicators ul,
+.liver-report-compact-abnormal ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.liver-report-compact-indicators li {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--clinical-soft);
+  border: 1px solid rgba(46, 125, 138, 0.16);
+  font: 500 14px/1.4 var(--font-serif), serif;
+  color: var(--clinical-hover);
+}
+.liver-report-compact-abnormal li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--panel-border);
+  background: rgba(255, 255, 255, 0.62);
+  font: 500 14px/1.35 var(--font-serif), serif;
+}
+.liver-report-abnormal-above span,
+.liver-report-abnormal-below span {
+  color: var(--status-range-text);
+  font-weight: 600;
+}
+.liver-report-compact-quiet {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--clinical-soft);
+  border: 1px solid rgba(46, 125, 138, 0.14);
+  font: 500 14px/1.45 var(--font-serif), serif;
+  color: var(--clinical-hover);
+}
+.liver-report-compact-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.liver-report-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+.liver-report-header h2 {
+  margin: 0;
+  font: 500 22px/1.15 var(--font-serif), serif;
+  letter-spacing: -.01em;
+  text-transform: none;
+  color: var(--ink);
 }
 .liver-report-heading {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #795c55;
+  color: var(--clinical);
 }
-.liver-report-heading svg { color: var(--coral); }
+.liver-report-heading svg { color: var(--clinical); }
 .liver-report-intro,
 .liver-report-disclaimer {
   margin: 10px 0 0;
-  font: 500 12px/1.45 var(--font-serif), serif;
+  font: 500 14px/1.5 var(--font-serif), serif;
 }
 .liver-report-disclaimer {
-  padding: 10px;
+  padding: 12px 14px;
   border-radius: 12px;
-  background: rgba(142,109,197,.065);
-  color: #6d568f;
+  background: var(--clinical-soft);
+  border: 1px solid rgba(46, 125, 138, 0.14);
+  color: var(--clinical-hover);
 }
 .liver-report-meta {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: 12px;
 }
 .liver-report-meta label {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font: 500 10px var(--font-serif), serif;
+  font: 600 13px var(--font-serif), serif;
   text-transform: uppercase;
-  letter-spacing: .08em;
+  letter-spacing: .06em;
   color: var(--muted);
 }
 .liver-report-meta input {
-  min-height: 40px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--panel-border);
   border-radius: 9px;
-  background: rgba(255,255,255,.35);
+  background: rgba(255, 255, 255, 0.55);
   color: var(--ink);
   text-transform: none;
   letter-spacing: 0;
-  font: 500 13px var(--font-serif), serif;
+  font: 500 14px var(--font-serif), serif;
 }
-.liver-report-optional { text-transform: none; font-weight: 400; letter-spacing: 0; }
+.liver-report-optional { text-transform: none; font-weight: 400; letter-spacing: 0; font-size: 13px; }
 
 .liver-report-group h3 {
-  margin: 0 0 8px;
-  font: 500 11px var(--font-serif), serif;
-  text-transform: uppercase;
-  letter-spacing: .1em;
-  color: var(--muted);
-}
-.liver-report-table { display: flex; flex-direction: column; gap: 8px; }
-.liver-report-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) repeat(4, minmax(52px, 0.65fr)) minmax(78px, 0.85fr) 40px;
-  gap: 6px;
-  align-items: start;
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: rgba(255,255,255,.18);
-}
-.liver-report-row-head {
-  padding: 0 10px 4px;
-  border: 0;
-  background: transparent;
-  font: 600 9px var(--font-serif), serif;
+  margin: 0 0 10px;
+  font: 600 13px var(--font-serif), serif;
   text-transform: uppercase;
   letter-spacing: .08em;
+  color: var(--muted);
+}
+.liver-report-table { display: flex; flex-direction: column; gap: 10px; }
+.liver-report-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) repeat(4, minmax(52px, 0.65fr)) minmax(88px, 0.9fr) 40px;
+  gap: 8px;
+  align-items: start;
+  padding: 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.48);
+}
+.liver-report-row-head {
+  padding: 0 12px 6px;
+  border: 0;
+  background: transparent;
+  font: 600 13px var(--font-serif), serif;
+  text-transform: uppercase;
+  letter-spacing: .06em;
   color: var(--muted);
 }
 .liver-report-row-head span:last-child { text-align: center; }
 .liver-report-test strong {
-  display: block;
-  font: 500 13px var(--font-serif), serif;
-}
-.liver-report-test p {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font: 500 10px/1.35 var(--font-serif), serif;
+  font: 600 16px/1.2 var(--font-serif), serif;
+  color: var(--ink);
 }
 .liver-report-row input {
   width: 100%;
-  min-height: 40px;
-  padding: 0 8px;
-  border: 1px solid var(--line);
+  min-height: 42px;
+  padding: 0 10px;
+  border: 1px solid var(--panel-border);
   border-radius: 8px;
-  background: rgba(255,255,255,.42);
+  background: rgba(255, 255, 255, 0.62);
   color: var(--ink);
-  font: 500 12px var(--font-serif), serif;
+  font: 500 14px var(--font-serif), serif;
 }
 .liver-report-row input[aria-invalid="true"] {
-  border-color: rgba(196, 88, 74, .45);
-  background: rgba(251, 231, 229, .35);
+  border-color: rgba(143, 62, 46, 0.45);
+  background: var(--status-attention-bg);
 }
 .liver-report-status {
-  min-height: 40px;
+  min-height: 42px;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0 6px;
+  padding: 6px 10px;
   border-radius: 999px;
-  font: 600 9px var(--font-serif), serif;
+  font: 600 13px var(--font-serif), serif;
   text-align: center;
-  line-height: 1.2;
+  line-height: 1.25;
 }
-.liver-report-status-within { background: rgba(118,157,116,.14); color: #3f6b44; }
+.liver-report-status-within { background: var(--status-within-bg); color: var(--status-within-text); }
 .liver-report-status-above,
-.liver-report-status-below { background: rgba(218, 166, 70, .16); color: #8a5a12; }
-.liver-report-status-incomplete { background: rgba(141,132,124,.12); color: var(--muted); }
+.liver-report-status-below { background: var(--status-range-bg); color: var(--status-range-text); }
+.liver-report-status-incomplete { background: var(--status-incomplete-bg); color: var(--status-incomplete-text); }
 .liver-report-status-invalid-range,
-.liver-report-status-invalid-value { background: rgba(196, 88, 74, .12); color: #9a4338; }
+.liver-report-status-invalid-value { background: var(--status-attention-bg); color: var(--status-attention-text); }
 .liver-report-clear {
   width: 40px;
-  min-height: 40px;
-  border: 1px solid var(--line);
+  min-height: 42px;
+  border: 1px solid var(--panel-border);
   border-radius: 8px;
-  background: rgba(255,255,255,.28);
+  background: rgba(255, 255, 255, 0.42);
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -587,7 +864,7 @@ button:focus-visible, input:focus-visible, canvas:focus-visible {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  font: 500 12px/1.4 var(--font-serif), serif;
+  font: 500 14px/1.45 var(--font-serif), serif;
   cursor: pointer;
 }
 .liver-report-verify input {
@@ -595,25 +872,32 @@ button:focus-visible, input:focus-visible, canvas:focus-visible {
   height: 18px;
   margin-top: 2px;
   flex: none;
+  accent-color: var(--clinical);
 }
 .liver-report-hint {
-  margin: 6px 0 0 28px;
+  margin: 8px 0 0 28px;
   color: var(--muted);
-  font-size: 11px;
+  font: 500 13px/1.4 var(--font-serif), serif;
 }
 .liver-report-summary,
 .liver-report-questions {
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: rgba(255,255,255,.22);
+  padding: 16px 18px;
+  border: 1px solid var(--panel-border);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.55);
+}
+.liver-report-summary {
+  border-inline-start: 4px solid var(--clinical);
+  background: linear-gradient(135deg, rgba(231, 243, 245, 0.55), rgba(255, 253, 252, 0.92));
+  box-shadow: 0 10px 28px rgba(46, 125, 138, 0.08);
 }
 .liver-report-summary h3,
 .liver-report-questions h3 {
-  margin: 0 0 8px;
-  font: 500 13px var(--font-serif), serif;
+  margin: 0 0 12px;
+  font: 600 20px/1.2 var(--font-serif), serif;
   text-transform: none;
-  letter-spacing: 0;
+  letter-spacing: -.01em;
+  color: var(--ink);
 }
 .liver-report-summary.locked,
 .liver-report-questions[aria-hidden="true"] {
@@ -624,27 +908,226 @@ button:focus-visible, input:focus-visible, canvas:focus-visible {
   list-style: none;
   margin: 0;
   padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+  gap: 10px;
+}
+.liver-report-counts li {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  font: 500 11px var(--font-serif), serif;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--panel-border);
+  background: rgba(255, 255, 255, 0.72);
+}
+.liver-report-count-value {
+  font: 600 22px/1 var(--font-serif), serif;
+  color: var(--ink);
+}
+.liver-report-count-label {
+  font: 500 13px/1.3 var(--font-serif), serif;
+  color: var(--muted);
+}
+.liver-report-count-above .liver-report-count-value,
+.liver-report-count-below .liver-report-count-value { color: var(--status-range-text); }
+.liver-report-count-within .liver-report-count-value { color: var(--status-within-text); }
+.liver-report-count-incomplete .liver-report-count-value { color: var(--status-incomplete-text); }
+.liver-report-visual-focus {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--clinical-soft);
+  border: 1px solid rgba(46, 125, 138, 0.16);
+  font: 500 14px/1.45 var(--font-serif), serif;
+  color: var(--clinical-hover);
 }
 .liver-report-message {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  margin: 10px 0 0;
-  font: 500 11px/1.4 var(--font-serif), serif;
-  color: #6e655f;
+  gap: 10px;
+  margin: 14px 0 0;
+  font: 500 14px/1.5 var(--font-serif), serif;
+  color: var(--ink);
 }
+.liver-report-message svg { flex: none; color: var(--status-range-text); margin-top: 2px; }
 .liver-report-questions ul {
   margin: 0;
-  padding-inline-start: 18px;
-  font: 500 11px/1.45 var(--font-serif), serif;
-  color: #6e655f;
+  padding-inline-start: 20px;
+  font: 500 14px/1.55 var(--font-serif), serif;
+  color: var(--ink);
+}
+.liver-report-questions li + li { margin-top: 8px; }
+
+.liver-report-apply {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.liver-report-apply-btn {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(110deg, var(--clinical), var(--clinical-hover));
+  color: white;
+  cursor: pointer;
+  box-shadow: 0 10px 24px rgba(46, 125, 138, 0.22);
+  font: 600 14px var(--font-serif), serif;
+}
+.liver-report-apply-btn:hover:not(:disabled) {
+  background: linear-gradient(110deg, var(--clinical-hover), #1f5963);
+}
+.liver-report-apply-btn:disabled,
+.liver-report-clear-visual:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+.liver-report-clear-visual {
+  min-height: 44px;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.48);
+  cursor: pointer;
+  font: 500 14px var(--font-serif), serif;
+  color: var(--muted);
+}
+.liver-report-applied {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--clinical-soft);
+  border: 1px solid rgba(46, 125, 138, 0.14);
+  color: var(--clinical-hover);
+  font: 500 14px/1.45 var(--font-serif), serif;
 }
 
+.report-view-controls {
+  position: absolute;
+  z-index: 4;
+  inset-inline-start: 92px;
+  top: 16px;
+  width: min(300px, calc(100% - 200px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+.report-view-controls > * { pointer-events: auto; }
+.report-view-toggle {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  background: rgba(255, 253, 252, 0.96);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 24px rgba(75, 54, 40, 0.1);
+}
+.report-view-toggle button {
+  flex: 1;
+  min-height: 42px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  font: 500 13px var(--font-serif), serif;
+  color: var(--muted);
+}
+.report-view-toggle button.active {
+  background: var(--clinical-soft);
+  color: var(--clinical-hover);
+  box-shadow: inset 0 0 0 1px rgba(46, 125, 138, 0.22);
+}
+.report-view-legend-card {
+  padding: 12px 14px;
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  background: rgba(255, 253, 252, 0.96);
+  box-shadow: 0 10px 24px rgba(75, 54, 40, 0.1);
+  backdrop-filter: blur(12px);
+}
+.report-view-legend-title {
+  margin: 0 0 10px;
+  font: 600 14px/1.3 var(--font-serif), serif;
+  color: var(--ink);
+  letter-spacing: .01em;
+}
+.report-view-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.report-view-legend li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  font: 500 14px/1.35 var(--font-serif), serif;
+  transition: opacity .2s ease, background .2s ease;
+}
+.report-view-legend li.active {
+  background: rgba(231, 243, 245, 0.72);
+  color: var(--ink);
+}
+.report-view-legend li.inactive {
+  opacity: .48;
+  color: var(--muted);
+}
+.report-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex: none;
+}
+.report-swatch.tissue {
+  background: var(--marker-tissue);
+  box-shadow: 0 0 0 3px rgba(215, 150, 58, 0.28), 0 0 12px rgba(215, 150, 58, 0.35);
+}
+.report-swatch.bile {
+  background: var(--marker-bile);
+  box-shadow: 0 0 0 3px rgba(201, 123, 43, 0.26), 0 0 12px rgba(201, 123, 43, 0.32);
+}
+.report-swatch.function {
+  background: var(--marker-function);
+  box-shadow: 0 0 0 3px rgba(46, 125, 138, 0.22), 0 0 12px rgba(46, 125, 138, 0.28);
+}
+.report-function-badge {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--clinical-soft);
+  border: 1px solid rgba(46, 125, 138, 0.18);
+  color: var(--clinical-hover);
+  font: 500 14px/1.45 var(--font-serif), serif;
+  box-shadow: 0 10px 24px rgba(75, 54, 40, 0.08);
+}
+.callout-body.report-callout {
+  width: 240px;
+  padding-top: 14px;
+  border-color: rgba(46, 125, 138, 0.22);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--hotspot-color), transparent 72%), 0 14px 32px rgba(46, 125, 138, 0.14);
+}
+.callout-body.report-callout b { font-size: 15px; }
+.callout-body.report-callout small { font-size: 13px; line-height: 1.45; white-space: normal; }
+
 @media (max-width: 1040px) {
+  .liver-report-dialog-backdrop {
+    padding: 10px;
+  }
+  .liver-report-dialog {
+    width: min(96vw, 1200px);
+    height: min(92vh, 850px);
+  }
   .info-panel-tabs,
   .info-panel.liver-report-mode,
   .info-panel .liver-report-panel,
@@ -660,6 +1143,27 @@ button:focus-visible, input:focus-visible, canvas:focus-visible {
 }
 
 @media (max-width: 760px) {
+  .liver-report-dialog-backdrop {
+    padding: 0;
+  }
+  .liver-report-dialog {
+    width: 100vw;
+    height: 100vh;
+    max-height: 100vh;
+    border-radius: 0;
+    border-inline: 0;
+  }
+  .liver-report-dialog-header {
+    padding-top: 14px;
+  }
+  .liver-report-dialog-footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .liver-report-dialog-apply,
+  .liver-report-dialog-cancel {
+    width: 100%;
+  }
   .liver-report-meta { grid-template-columns: 1fr; }
   .liver-report-row-head { display: none; }
   .liver-report-row {
@@ -677,6 +1181,12 @@ button:focus-visible, input:focus-visible, canvas:focus-visible {
   .liver-report-input-max { grid-area: max; }
   .liver-report-status { grid-area: status; }
   .liver-report-clear { grid-area: clear; justify-self: end; }
+  .liver-report-compact-meta { grid-template-columns: 1fr; }
+  .liver-report-compact-counts { grid-template-columns: 1fr; }
+  .info-popover-panel {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+  }
 }
 
 .learning-cards {
@@ -855,6 +1365,13 @@ button.organ-card-image:focus-visible { outline: 2px solid #8b6fc4; outline-offs
   .callout-body { width: 148px; top: -26px; }
   .compare-strip { grid-template-columns: 1fr auto 1fr auto; }
   .compare-strip dl { display: none; }
+  .report-view-controls {
+    inset-inline-start: 10px;
+    top: 10px;
+    width: min(280px, calc(100% - 150px));
+  }
+  .report-view-legend-title { font-size: 13px; }
+  .report-view-legend li { font-size: 13px; }
 }
 
 @media (max-width: 470px) {

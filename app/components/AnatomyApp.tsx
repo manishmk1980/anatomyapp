@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
 import {
   ArrowRight,
@@ -23,9 +23,14 @@ import {
   Stethoscope,
   X,
 } from "lucide-react";
-import { LiverReportPanel } from "./LiverReportPanel";
+import {
+  LiverReportCompactSummary,
+  LiverReportEntryDialog,
+  useLiverReportForm,
+} from "./LiverReportPanel";
 import { OrganViewer } from "./OrganViewer";
 import type { OrganId } from "../lib/anatomy-data";
+import { EMPTY_LIVER_REPORT_VISUAL, type LiverReportVisualState } from "../lib/liver-report-visual";
 import type { LocaleConfig } from "../i18n/config";
 import { locales } from "../i18n/config";
 import { buildOrgans, indexOrgans, type Organ } from "../i18n/merge";
@@ -131,7 +136,13 @@ export function AnatomyApp({ locale, dictionary }: { locale: LocaleConfig; dicti
   const [mobileLibrary, setMobileLibrary] = useState(false);
   const [quizActive, setQuizActive] = useState(false);
   const [liverPanelMode, setLiverPanelMode] = useState<LiverPanelMode>("learn");
+  const [liverReportVisual, setLiverReportVisual] = useState<LiverReportVisualState>(EMPTY_LIVER_REPORT_VISUAL);
+  const [liverReportDialogOpen, setLiverReportDialogOpen] = useState(false);
+  const liverReportOpenRef = useRef<HTMLButtonElement>(null);
+  const liverReportDialogReturnRef = useRef<HTMLElement | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const clearLiverReportVisual = useCallback(() => setLiverReportVisual(EMPTY_LIVER_REPORT_VISUAL), []);
+  const liverReportForm = useLiverReportForm(clearLiverReportVisual);
   const prefetched = useRef(new Set<OrganId>());
   const organ = organById[organId];
   const reference = organById[organId === "heart" ? "brain" : "heart"];
@@ -164,6 +175,13 @@ export function AnatomyApp({ locale, dictionary }: { locale: LocaleConfig; dicti
     setCompare(false);
     setQuizActive(false);
     setLiverPanelMode("learn");
+    setLiverReportVisual(EMPTY_LIVER_REPORT_VISUAL);
+    setLiverReportDialogOpen(false);
+  };
+
+  const openLiverReportDialog = (returnFocus: HTMLElement) => {
+    liverReportDialogReturnRef.current = returnFocus;
+    setLiverReportDialogOpen(true);
   };
 
   // Warms the model in the HTTP cache while the pointer is still travelling,
@@ -240,6 +258,7 @@ export function AnatomyApp({ locale, dictionary }: { locale: LocaleConfig; dicti
           onCompare={() => setCompare(!compare)}
           quizActive={quizActive}
           onQuizExit={() => setQuizActive(false)}
+          reportVisual={organId === "liver" ? liverReportVisual : EMPTY_LIVER_REPORT_VISUAL}
         />
 
         <aside className={`info-panel ${isLiverReportMode ? "liver-report-mode" : ""}`} ref={contentRef}>
@@ -269,7 +288,14 @@ export function AnatomyApp({ locale, dictionary }: { locale: LocaleConfig; dicti
           )}
           {organId === "liver" && liverPanelMode === "report" ? (
             <div id="liver-report-panel" role="tabpanel" aria-labelledby="liver-tab-report">
-              <LiverReportPanel />
+              <LiverReportCompactSummary
+                form={liverReportForm}
+                visualApplied={liverReportVisual.applied}
+                reportVisual={liverReportVisual}
+                onOpenDialog={(trigger) => openLiverReportDialog(trigger)}
+                onClearVisual={clearLiverReportVisual}
+                openDialogRef={liverReportOpenRef}
+              />
             </div>
           ) : (
             <div id="liver-learn-panel" role={organId === "liver" ? "tabpanel" : undefined} aria-labelledby={organId === "liver" ? "liver-tab-learn" : undefined}>
@@ -364,6 +390,15 @@ export function AnatomyApp({ locale, dictionary }: { locale: LocaleConfig; dicti
       </section>
 
       {modal && <LearningModal type={modal} organ={organ} t={t} onClose={() => setModal(null)} />}
+      {organId === "liver" && (
+        <LiverReportEntryDialog
+          open={liverReportDialogOpen}
+          onClose={() => setLiverReportDialogOpen(false)}
+          onApply={setLiverReportVisual}
+          form={liverReportForm}
+          returnFocusRef={liverReportDialogReturnRef}
+        />
+      )}
       {mobileLibrary && <button className="drawer-backdrop" aria-label={t.library.close} onClick={() => setMobileLibrary(false)} />}
     </main>
   );
