@@ -23,6 +23,7 @@ import {
   Stethoscope,
   X,
 } from "lucide-react";
+import { LiverReportPanel } from "./LiverReportPanel";
 import { OrganViewer } from "./OrganViewer";
 import type { OrganId } from "../lib/anatomy-data";
 import type { LocaleConfig } from "../i18n/config";
@@ -31,6 +32,7 @@ import { buildOrgans, indexOrgans, type Organ } from "../i18n/merge";
 import { format, type Dictionary, type UiDictionary } from "../i18n/types";
 
 type Modal = "lesson" | "quiz" | "animation" | "system" | null;
+type LiverPanelMode = "learn" | "report";
 
 /**
  * Renders an organ illustration, or its accent glyph for organs that ship as a
@@ -128,10 +130,12 @@ export function AnatomyApp({ locale, dictionary }: { locale: LocaleConfig; dicti
   const [query, setQuery] = useState("");
   const [mobileLibrary, setMobileLibrary] = useState(false);
   const [quizActive, setQuizActive] = useState(false);
+  const [liverPanelMode, setLiverPanelMode] = useState<LiverPanelMode>("learn");
   const contentRef = useRef<HTMLDivElement>(null);
   const prefetched = useRef(new Set<OrganId>());
   const organ = organById[organId];
   const reference = organById[organId === "heart" ? "brain" : "heart"];
+  const isLiverReportMode = organId === "liver" && liverPanelMode === "report";
   const filteredOrgans = useMemo(
     () =>
       organs.filter((item) =>
@@ -159,6 +163,7 @@ export function AnatomyApp({ locale, dictionary }: { locale: LocaleConfig; dicti
     setMobileLibrary(false);
     setCompare(false);
     setQuizActive(false);
+    setLiverPanelMode("learn");
   };
 
   // Warms the model in the HTTP cache while the pointer is still travelling,
@@ -192,7 +197,7 @@ export function AnatomyApp({ locale, dictionary }: { locale: LocaleConfig; dicti
         <button className="mobile-library-trigger" onClick={() => setMobileLibrary(true)} aria-label={t.library.open}><LibraryBig size={20} /></button>
       </header>
 
-      <div className="workspace">
+      <div className={`workspace ${isLiverReportMode ? "report-mode" : ""}`}>
         <aside className={`organ-library ${mobileLibrary ? "open" : ""}`}>
           <div className="panel-heading">
             <span>{t.library.title}</span>
@@ -237,33 +242,65 @@ export function AnatomyApp({ locale, dictionary }: { locale: LocaleConfig; dicti
           onQuizExit={() => setQuizActive(false)}
         />
 
-        <aside className="info-panel" ref={contentRef}>
-          <div className="info-kicker" data-reveal><Heart size={13} fill="currentColor" /> {format(t.info.kicker, { organ: organ.name })}</div>
-          <div className="info-title-row" data-reveal>
-            <div><h1>{organ.name}</h1><em>{organ.poetic}</em></div>
-            <span className="specimen-stamp">
-              <OrganArt organ={organ} asset="organ" alt="" size={92} />
-            </span>
-          </div>
-          <p className="description" data-reveal>{organ.description}</p>
-          <div className="rule" />
-          <h2 data-reveal>{t.info.keyFacts}</h2>
-          <dl className="key-facts">
-            <div data-reveal><dt><span>◇</span> {t.info.size}</dt><dd><Measure>{organ.size}</Measure></dd></div>
-            <div data-reveal><dt><span>♙</span> {t.info.weight}</dt><dd><Measure>{organ.weight}</Measure></dd></div>
-            <div data-reveal><dt><span>⌁</span> {t.info.daily}</dt><dd><Measure>{organ.dailyFact}</Measure></dd></div>
-            <div data-reveal><dt><span>⌖</span> {t.info.location}</dt><dd><Measure>{organ.location}</Measure></dd></div>
-            <div data-reveal><dt><span>❋</span> {t.info.bloodSupply}</dt><dd><Measure>{organ.bloodSupply}</Measure></dd></div>
-            <div data-reveal><dt><span>◈</span> {t.info.function}</dt><dd><Measure>{organ.function}</Measure></dd></div>
-          </dl>
-          <div className="medical-note" data-reveal><Stethoscope size={16} /><p><b>{t.info.medical}</b>{organ.medical}</p></div>
-          <div className="fun-note" data-reveal><Sparkles size={15} /><p><b>{t.info.didYouKnow}</b>{organ.funFact}</p></div>
-          <button className="lesson-button" data-reveal onClick={() => setModal("lesson")}>{t.info.viewLesson} <ArrowRight size={16} /></button>
-          <div className="action-grid" data-reveal>
-            <button onClick={() => setModal("animation")}><Play size={15} /> {t.info.animate}</button>
-            <button onClick={() => { setQuizActive(true); setModal(null); }}><CircleHelp size={15} /> {t.info.quiz}</button>
-            <button onClick={() => setCompare(!compare)} className={compare ? "active" : ""}><Share2 size={15} /> {t.info.compare}</button>
-          </div>
+        <aside className={`info-panel ${isLiverReportMode ? "liver-report-mode" : ""}`} ref={contentRef}>
+          {organId === "liver" && (
+            <div className="info-panel-tabs" role="tablist" aria-label="Liver panel views">
+              {(["learn", "report"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  role="tab"
+                  id={`liver-tab-${mode}`}
+                  aria-selected={liverPanelMode === mode}
+                  aria-controls={mode === "learn" ? "liver-learn-panel" : "liver-report-panel"}
+                  tabIndex={liverPanelMode === mode ? 0 : -1}
+                  className={liverPanelMode === mode ? "active" : ""}
+                  onClick={() => setLiverPanelMode(mode)}
+                  onKeyDown={(event) => {
+                    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+                    event.preventDefault();
+                    setLiverPanelMode(mode === "learn" ? "report" : "learn");
+                  }}
+                >
+                  {mode === "learn" ? "Learn" : "My Liver Report"}
+                </button>
+              ))}
+            </div>
+          )}
+          {organId === "liver" && liverPanelMode === "report" ? (
+            <div id="liver-report-panel" role="tabpanel" aria-labelledby="liver-tab-report">
+              <LiverReportPanel />
+            </div>
+          ) : (
+            <div id="liver-learn-panel" role={organId === "liver" ? "tabpanel" : undefined} aria-labelledby={organId === "liver" ? "liver-tab-learn" : undefined}>
+              <div className="info-kicker" data-reveal><Heart size={13} fill="currentColor" /> {format(t.info.kicker, { organ: organ.name })}</div>
+              <div className="info-title-row" data-reveal>
+                <div><h1>{organ.name}</h1><em>{organ.poetic}</em></div>
+                <span className="specimen-stamp">
+                  <OrganArt organ={organ} asset="organ" alt="" size={92} />
+                </span>
+              </div>
+              <p className="description" data-reveal>{organ.description}</p>
+              <div className="rule" />
+              <h2 data-reveal>{t.info.keyFacts}</h2>
+              <dl className="key-facts">
+                <div data-reveal><dt><span>◇</span> {t.info.size}</dt><dd><Measure>{organ.size}</Measure></dd></div>
+                <div data-reveal><dt><span>♙</span> {t.info.weight}</dt><dd><Measure>{organ.weight}</Measure></dd></div>
+                <div data-reveal><dt><span>⌁</span> {t.info.daily}</dt><dd><Measure>{organ.dailyFact}</Measure></dd></div>
+                <div data-reveal><dt><span>⌖</span> {t.info.location}</dt><dd><Measure>{organ.location}</Measure></dd></div>
+                <div data-reveal><dt><span>❋</span> {t.info.bloodSupply}</dt><dd><Measure>{organ.bloodSupply}</Measure></dd></div>
+                <div data-reveal><dt><span>◈</span> {t.info.function}</dt><dd><Measure>{organ.function}</Measure></dd></div>
+              </dl>
+              <div className="medical-note" data-reveal><Stethoscope size={16} /><p><b>{t.info.medical}</b>{organ.medical}</p></div>
+              <div className="fun-note" data-reveal><Sparkles size={15} /><p><b>{t.info.didYouKnow}</b>{organ.funFact}</p></div>
+              <button className="lesson-button" data-reveal onClick={() => setModal("lesson")}>{t.info.viewLesson} <ArrowRight size={16} /></button>
+              <div className="action-grid" data-reveal>
+                <button onClick={() => setModal("animation")}><Play size={15} /> {t.info.animate}</button>
+                <button onClick={() => { setQuizActive(true); setModal(null); }}><CircleHelp size={15} /> {t.info.quiz}</button>
+                <button onClick={() => setCompare(!compare)} className={compare ? "active" : ""}><Share2 size={15} /> {t.info.compare}</button>
+              </div>
+            </div>
+          )}
         </aside>
       </div>
 

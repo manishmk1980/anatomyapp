@@ -144,6 +144,10 @@ button:focus-visible, input:focus-visible, canvas:focus-visible {
   gap: 18px;
 }
 
+.workspace.report-mode {
+  grid-template-columns: 240px minmax(520px, 1fr) minmax(420px, 480px);
+}
+
 .organ-library, .viewer-shell, .info-panel {
   border: 1px solid var(--line);
   border-radius: 26px;
@@ -369,6 +373,312 @@ button:focus-visible, input:focus-visible, canvas:focus-visible {
 .action-grid button:last-child { grid-column: 1/-1; border-color: #b9c6e3; color: #6e88bd; }
 .action-grid button.active { background: rgba(111,137,192,.1); box-shadow: inset 0 0 0 1px #8ca2d0; }
 
+/* ------------------------------------------------------- liver report --- */
+
+.info-panel-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255,255,255,.22);
+}
+.info-panel-tabs button {
+  flex: 1;
+  min-height: 40px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  cursor: pointer;
+  font: 500 11px var(--font-serif), serif;
+  letter-spacing: .04em;
+}
+.info-panel-tabs button.active {
+  background: rgba(238,124,106,.12);
+  box-shadow: inset 0 0 0 1px rgba(215,112,91,.18);
+  color: #b85a4a;
+}
+.info-panel.liver-report-mode {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+@media (min-width: 1041px) {
+  .workspace.report-mode .liver-report-row,
+  .workspace.report-mode .liver-report-row-head {
+    grid-template-columns: repeat(4, minmax(64px, 1fr)) minmax(96px, auto) 40px;
+    grid-template-areas: "result unit min max status clear";
+    align-items: center;
+  }
+  .workspace.report-mode .liver-report-row {
+    grid-template-areas:
+      "heading heading heading heading heading heading"
+      "result unit min max status clear";
+    align-items: start;
+  }
+  .workspace.report-mode .liver-report-row-head span:first-child { display: none; }
+  .workspace.report-mode .liver-report-test {
+    grid-area: heading;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding-bottom: 4px;
+  }
+  .workspace.report-mode .liver-report-test strong {
+    flex: none;
+    width: 72px;
+  }
+  .workspace.report-mode .liver-report-test p {
+    margin: 0;
+    flex: 1;
+    min-width: 0;
+  }
+  .workspace.report-mode .liver-report-input-result { grid-area: result; }
+  .workspace.report-mode .liver-report-input-unit { grid-area: unit; }
+  .workspace.report-mode .liver-report-input-min { grid-area: min; }
+  .workspace.report-mode .liver-report-input-max { grid-area: max; }
+  .workspace.report-mode .liver-report-status {
+    grid-area: status;
+    white-space: nowrap;
+    padding: 0 8px;
+  }
+  .workspace.report-mode .liver-report-clear { grid-area: clear; }
+}
+
+.liver-report-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.liver-report-header h2 {
+  margin: 0;
+  font: 500 22px/1.1 var(--font-serif), serif;
+  letter-spacing: -.01em;
+  text-transform: none;
+}
+.liver-report-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #795c55;
+}
+.liver-report-heading svg { color: var(--coral); }
+.liver-report-intro,
+.liver-report-disclaimer {
+  margin: 10px 0 0;
+  font: 500 12px/1.45 var(--font-serif), serif;
+}
+.liver-report-disclaimer {
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(142,109,197,.065);
+  color: #6d568f;
+}
+.liver-report-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.liver-report-meta label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font: 500 10px var(--font-serif), serif;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--muted);
+}
+.liver-report-meta input {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: rgba(255,255,255,.35);
+  color: var(--ink);
+  text-transform: none;
+  letter-spacing: 0;
+  font: 500 13px var(--font-serif), serif;
+}
+.liver-report-optional { text-transform: none; font-weight: 400; letter-spacing: 0; }
+
+.liver-report-group h3 {
+  margin: 0 0 8px;
+  font: 500 11px var(--font-serif), serif;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: var(--muted);
+}
+.liver-report-table { display: flex; flex-direction: column; gap: 8px; }
+.liver-report-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) repeat(4, minmax(52px, 0.65fr)) minmax(78px, 0.85fr) 40px;
+  gap: 6px;
+  align-items: start;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255,255,255,.18);
+}
+.liver-report-row-head {
+  padding: 0 10px 4px;
+  border: 0;
+  background: transparent;
+  font: 600 9px var(--font-serif), serif;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--muted);
+}
+.liver-report-row-head span:last-child { text-align: center; }
+.liver-report-test strong {
+  display: block;
+  font: 500 13px var(--font-serif), serif;
+}
+.liver-report-test p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font: 500 10px/1.35 var(--font-serif), serif;
+}
+.liver-report-row input {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255,255,255,.42);
+  color: var(--ink);
+  font: 500 12px var(--font-serif), serif;
+}
+.liver-report-row input[aria-invalid="true"] {
+  border-color: rgba(196, 88, 74, .45);
+  background: rgba(251, 231, 229, .35);
+}
+.liver-report-status {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  border-radius: 999px;
+  font: 600 9px var(--font-serif), serif;
+  text-align: center;
+  line-height: 1.2;
+}
+.liver-report-status-within { background: rgba(118,157,116,.14); color: #3f6b44; }
+.liver-report-status-above,
+.liver-report-status-below { background: rgba(218, 166, 70, .16); color: #8a5a12; }
+.liver-report-status-incomplete { background: rgba(141,132,124,.12); color: var(--muted); }
+.liver-report-status-invalid-range,
+.liver-report-status-invalid-value { background: rgba(196, 88, 74, .12); color: #9a4338; }
+.liver-report-clear {
+  width: 40px;
+  min-height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255,255,255,.28);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  color: var(--muted);
+}
+.liver-report-verify label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font: 500 12px/1.4 var(--font-serif), serif;
+  cursor: pointer;
+}
+.liver-report-verify input {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  flex: none;
+}
+.liver-report-hint {
+  margin: 6px 0 0 28px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.liver-report-summary,
+.liver-report-questions {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255,255,255,.22);
+}
+.liver-report-summary h3,
+.liver-report-questions h3 {
+  margin: 0 0 8px;
+  font: 500 13px var(--font-serif), serif;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.liver-report-summary.locked,
+.liver-report-questions[aria-hidden="true"] {
+  opacity: .45;
+  pointer-events: none;
+}
+.liver-report-counts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  font: 500 11px var(--font-serif), serif;
+}
+.liver-report-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 10px 0 0;
+  font: 500 11px/1.4 var(--font-serif), serif;
+  color: #6e655f;
+}
+.liver-report-questions ul {
+  margin: 0;
+  padding-inline-start: 18px;
+  font: 500 11px/1.45 var(--font-serif), serif;
+  color: #6e655f;
+}
+
+@media (max-width: 1040px) {
+  .info-panel-tabs,
+  .info-panel.liver-report-mode,
+  .info-panel .liver-report-panel,
+  .info-panel #liver-report-panel {
+    grid-column: 1 / -1;
+  }
+  .info-panel.liver-report-mode {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    max-height: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .liver-report-meta { grid-template-columns: 1fr; }
+  .liver-report-row-head { display: none; }
+  .liver-report-row {
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas:
+      "test test"
+      "result unit"
+      "min max"
+      "status clear";
+  }
+  .liver-report-test { grid-area: test; }
+  .liver-report-input-result { grid-area: result; }
+  .liver-report-input-unit { grid-area: unit; }
+  .liver-report-input-min { grid-area: min; }
+  .liver-report-input-max { grid-area: max; }
+  .liver-report-status { grid-area: status; }
+  .liver-report-clear { grid-area: clear; justify-self: end; }
+}
+
 .learning-cards {
   /* Cap on the artwork box. The source illustrations are square, so this is
      both the height and the width they letterbox into — raising it fills more
@@ -488,6 +798,7 @@ button.organ-card-image:focus-visible { outline: 2px solid #8b6fc4; outline-offs
   .topbar { grid-template-columns: 1fr auto auto auto; gap: 12px; }
   .search-box { display: none; }
   .workspace { grid-template-columns: 250px minmax(500px,1fr) 300px; height: min(700px, calc(100vh - 105px)); }
+  .workspace.report-mode { grid-template-columns: 220px minmax(460px, 1fr) minmax(400px, 460px); }
   .learning-cards { grid-template-columns: repeat(3, 1fr); --art-max: 300px; }
 }
 
