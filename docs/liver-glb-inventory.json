@@ -1,0 +1,98 @@
+{
+  "file": "G:\\manish\\anatomy\\anatomy-main\\public\\models\\liver.glb",
+  "fileSizeBytes": 2660384,
+  "glbVersion": 2,
+  "gltfGenerator": "glTF-Transform v4.4.2",
+  "gltfVersion": "2.0",
+  "counts": {
+    "scenes": 1,
+    "nodes": 1,
+    "meshes": 1,
+    "primitives": 1,
+    "materials": 1,
+    "textures": 1,
+    "images": 1,
+    "animations": 0,
+    "skins": 0,
+    "accessors": 4,
+    "bufferViews": 5,
+    "buffers": 2
+  },
+  "nodeNames": [
+    "tripo_node_1c7e641c-603f-41bd-b81d-f90f99063845"
+  ],
+  "meshNames": [
+    "meshes[0]"
+  ],
+  "materialNames": [
+    "tripo_material_1c7e641c-603f-41bd-b81d-f90f99063845"
+  ],
+  "nodeMeshRelationships": [
+    {
+      "nodeIndex": 0,
+      "nodeName": "tripo_node_1c7e641c-603f-41bd-b81d-f90f99063845",
+      "meshIndex": 0,
+      "meshName": "meshes[0]"
+    }
+  ],
+  "scenes": [
+    {
+      "index": 0,
+      "name": null,
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "meshes": [
+    {
+      "index": 0,
+      "name": "meshes[0]",
+      "primitives": [
+        {
+          "materialIndex": 0,
+          "attributes": [
+            "NORMAL",
+            "POSITION",
+            "TEXCOORD_0"
+          ],
+          "mode": 4,
+          "extras": null
+        }
+      ],
+      "extras": null
+    }
+  ],
+  "materials": [
+    {
+      "index": 0,
+      "name": "tripo_material_1c7e641c-603f-41bd-b81d-f90f99063845",
+      "alphaMode": null,
+      "doubleSided": null,
+      "extras": null
+    }
+  ],
+  "accessorBounds": [
+    {
+      "index": 2,
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 214401,
+      "min": [
+        -32547,
+        -32767,
+        -16790
+      ],
+      "max": [
+        32547,
+        32767,
+        16790
+      ]
+    }
+  ],
+  "extrasSummary": {
+    "assetExtras": null,
+    "entityExtras": [],
+    "hasApplicationExtras": false
+  }
+}
