@@ -246,7 +246,7 @@ export function OrganViewer({
 
     void import("../lib/three/viewer").then(({ AnatomyViewer: Viewer }) => {
       if (cancelled || !mountRef.current) return;
-      viewer = new Viewer(mountRef.current, {
+      const activeViewer = new Viewer(mountRef.current, {
         onSelect: setSelected,
         onLoading: (isLoading, value) => {
           setLoading(isLoading);
@@ -256,16 +256,17 @@ export function OrganViewer({
         onPick: (hotspot) => pickRef.current(hotspot),
         onAuthorPoint: (point) => authorRef.current(point),
       });
-      viewerRef.current = viewer;
-      viewer.setCanvasLabel(canvasLabelRef.current);
-      viewer.setAutoRotate(autoRotateRef.current);
-      viewer.setAuthoring(authoringRef.current);
+      viewer = activeViewer;
+        viewerRef.current = activeViewer;
+      activeViewer.setCanvasLabel(canvasLabelRef.current);
+      activeViewer.setAutoRotate(autoRotateRef.current);
+      activeViewer.setAuthoring(authoringRef.current);
       const current = organRef.current;
-      viewer.setOrgan(current.model, current.hotspots, current.accent).then(() => {
+      activeViewer.setOrgan(current.model, current.hotspots, current.accent).then(() => {
         if (cancelled) return;
         const visual = reportVisualRef.current;
-        viewer.setReportVisualState(visual.applied ? visual : null);
-        viewer.setReportViewEnabled(reportViewRef.current && visual.applied);
+        activeViewer.setReportVisualState(visual.applied ? visual : null);
+        activeViewer.setReportViewEnabled(reportViewRef.current && visual.applied);
       }).catch(() => {
         setLoading(false);
         setProgress(0);

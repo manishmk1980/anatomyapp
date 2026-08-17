@@ -142,6 +142,7 @@ export function AnatomyApp({ locale, dictionary }: { locale: LocaleConfig; dicti
   const liverReportDialogReturnRef = useRef<HTMLElement | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const clearLiverReportVisual = useCallback(() => setLiverReportVisual(EMPTY_LIVER_REPORT_VISUAL), []);
+  const closeLiverReportDialog = useCallback(() => setLiverReportDialogOpen(false), []);
   const liverReportForm = useLiverReportForm(clearLiverReportVisual);
   const prefetched = useRef(new Set<OrganId>());
   const organ = organById[organId];
@@ -393,7 +394,7 @@ export function AnatomyApp({ locale, dictionary }: { locale: LocaleConfig; dicti
       {organId === "liver" && (
         <LiverReportEntryDialog
           open={liverReportDialogOpen}
-          onClose={() => setLiverReportDialogOpen(false)}
+          onClose={closeLiverReportDialog}
           onApply={setLiverReportVisual}
           form={liverReportForm}
           returnFocusRef={liverReportDialogReturnRef}
