@@ -3,6 +3,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import gsap from "gsap";
 import type { Hotspot } from "../../i18n/merge";
 import type { LiverReportVisualState } from "../liver-report-visual";
+import { getCameraPresetForSemanticId, type LiverSemanticId } from "../liver-structure-registry";
 import { AnatomyAssetManager, type LoadedOrgan } from "./loaders";
 import { HotspotLayer } from "./hotspots";
 
@@ -642,6 +643,26 @@ export class AnatomyViewer {
     this.tween(this.camera.position, { ...HOME_CAMERA, duration: 0.8, ease: "power3.out" });
     this.tween(this.controls.target, { ...HOME_TARGET, duration: 0.8, ease: "power3.out" });
     if (this.organ) this.tween(this.organ.pivot.rotation, { x: 0.05, y: -0.28, z: 0, duration: 0.8, ease: "power3.out" });
+  }
+
+  /** Replaces educational anatomy hotspots without reloading the organ model. */
+  setAnatomyHotspots(hotspots: Hotspot[]) {
+    if (!this.organ) return;
+    if (this.selectedId && !hotspots.some((hotspot) => hotspot.id === this.selectedId)) {
+      this.select(null);
+    }
+    this.hotspots.attach(this.organ.pivot, hotspots, this.organ.meshes);
+    this.hotspots.setPixelSize(DOT_PIXELS, this.height, CAMERA_FOV);
+    this.busy(0.35);
+  }
+
+  /** Smoothly rotates toward a liver semantic structure using registry presets. */
+  focusLiverStructure(semanticId: LiverSemanticId) {
+    const preset = getCameraPresetForSemanticId(semanticId);
+    if (!preset) return;
+    this.interactionUntil = performance.now() + 3000;
+    this.tween(this.camera.position, { ...preset.position, duration: 0.85, ease: "power2.out" });
+    this.tween(this.controls.target, { ...preset.target, duration: 0.85, ease: "power2.out" });
   }
 
   zoom(direction: 1 | -1) {

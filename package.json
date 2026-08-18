@@ -6,7 +6,8 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "dev": "vinext dev",
+    "dev": "next dev",
+    "dev:vinext": "vinext dev",
     "build": "vinext build",
     "build:next": "next build",
     "start": "vinext start",

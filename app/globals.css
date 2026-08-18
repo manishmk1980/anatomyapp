@@ -29,11 +29,17 @@
 
 * { box-sizing: border-box; }
 
-html { background: #e9ddd0; }
+html {
+  background: #e9ddd0;
+  max-width: 100%;
+  overflow-x: clip;
+}
 
 body {
   margin: 0;
-  min-width: 320px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
   background:
     radial-gradient(circle at 48% 22%, rgba(255, 255, 255, 0.96), transparent 34%),
     linear-gradient(135deg, #f7f4ef, #fdfbf8 48%, #f2ece4);
@@ -51,17 +57,20 @@ button:focus-visible, input:focus-visible, canvas:focus-visible {
 
 .app-shell {
   min-height: 100vh;
+  max-width: 100%;
   padding: 22px 24px 24px;
-  overflow: hidden;
+  overflow-x: clip;
 }
 
 .topbar {
   height: 68px;
   display: grid;
-  grid-template-columns: minmax(260px, 1fr) auto minmax(200px, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 200px) auto auto;
   align-items: center;
   gap: 18px;
+  width: 100%;
   max-width: 1720px;
+  min-width: 0;
   margin: 0 auto;
 }
 
@@ -69,6 +78,7 @@ button:focus-visible, input:focus-visible, canvas:focus-visible {
   display: flex;
   align-items: baseline;
   gap: 14px;
+  min-width: 0;
   border: 0;
   padding: 0;
   background: transparent;
@@ -151,16 +161,22 @@ button:focus-visible, input:focus-visible, canvas:focus-visible {
 
 .workspace {
   max-width: 1720px;
+  width: 100%;
   height: min(760px, calc(100vh - 128px));
   min-height: 620px;
   margin: 12px auto 0;
   display: grid;
-  grid-template-columns: 285px minmax(620px, 1fr) 330px;
+  grid-template-columns: minmax(0, 285px) minmax(0, 1fr) minmax(0, 330px);
   gap: 18px;
 }
 
 .workspace.report-mode {
-  grid-template-columns: 240px minmax(520px, 1fr) minmax(420px, 480px);
+  grid-template-columns: minmax(0, 240px) minmax(0, 1fr) minmax(0, 480px);
+}
+
+.workspace > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .organ-library, .viewer-shell, .info-panel {
@@ -168,6 +184,8 @@ button:focus-visible, input:focus-visible, canvas:focus-visible {
   border-radius: 26px;
   background: var(--paper);
   box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,.75);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .organ-library { padding: 16px 14px 14px; display: flex; flex-direction: column; min-height: 0; }
@@ -186,7 +204,7 @@ button:focus-visible, input:focus-visible, canvas:focus-visible {
   text-align: start;
   min-height: 70px;
   display: grid;
-  grid-template-columns: 54px 1fr 18px;
+  grid-template-columns: 54px minmax(0, 1fr) 18px;
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
@@ -229,13 +247,27 @@ button:focus-visible, input:focus-visible, canvas:focus-visible {
 
 .viewer-shell {
   position: relative;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
+  width: 100%;
+  max-width: 100%;
   min-width: 0;
   background:
     radial-gradient(circle at 55% 45%, rgba(255,255,255,.92), rgba(255,250,242,.72) 45%, rgba(246,236,224,.7)),
     var(--paper);
 }
-.viewer-shell:after {
+.viewer-stage {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+.viewer-stage:after {
   content: "";
   position: absolute;
   inset: 0;
@@ -243,7 +275,13 @@ button:focus-visible, input:focus-visible, canvas:focus-visible {
   box-shadow: inset 0 0 90px rgba(124,82,51,.04);
 }
 .viewer-glow { position: absolute; width: 420px; height: 420px; left: 50%; top: 47%; transform: translate(-50%,-50%); border-radius: 50%; background: color-mix(in srgb, var(--organ-accent), transparent 94%); filter: blur(72px); opacity: .55; }
-.three-mount { position: absolute; inset: 0; }
+.three-mount {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
 .three-mount canvas { width: 100%; height: 100%; display: block; touch-action: none; }
 
 .viewer-tools {
@@ -359,7 +397,7 @@ button:focus-visible, input:focus-visible, canvas:focus-visible {
 .loader-orbit { width: 48px; height: 48px; border: 1px dashed var(--coral); border-radius: 50%; display: grid; place-items: center; color: var(--coral); animation: orbit 2.4s linear infinite; }
 @keyframes orbit { to { transform: rotate(360deg); } }
 
-.info-panel { padding: 21px 20px 17px; overflow: auto; scrollbar-width: none; }
+.info-panel { padding: 21px 20px 17px; overflow: auto; scrollbar-width: none; width: 100%; max-width: 100%; min-width: 0; }
 .info-kicker { display: flex; align-items: center; gap: 7px; color: #795c55; }
 .info-kicker svg { color: #ee8a7a; }
 .info-title-row { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 15px; }
@@ -392,15 +430,19 @@ button:focus-visible, input:focus-visible, canvas:focus-visible {
 
 .info-panel-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 14px;
   padding: 4px;
+  width: 100%;
+  min-width: 0;
   border: 1px solid var(--panel-border);
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.42);
 }
 .info-panel-tabs button {
-  flex: 1;
+  flex: 1 1 8rem;
+  min-width: 0;
   min-height: 42px;
   border: 0;
   border-radius: 9px;
@@ -1111,6 +1153,85 @@ button:focus-visible, input:focus-visible, canvas:focus-visible {
   font: 500 14px/1.45 var(--font-serif), serif;
   box-shadow: 0 10px 24px rgba(75, 54, 40, 0.08);
 }
+
+/* Liver educational layer controls — learn mode only, liver organ only. */
+.liver-layer-controls {
+  position: absolute;
+  z-index: 4;
+  inset-inline-start: 92px;
+  bottom: 58px;
+  width: min(280px, calc(100% - 120px));
+  max-width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+.liver-layer-controls > * { pointer-events: auto; }
+.liver-layer-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  min-width: 0;
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  background: rgba(255, 253, 252, 0.96);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 24px rgba(75, 54, 40, 0.1);
+}
+.liver-layer-toggle button {
+  flex: 1 1 5.5rem;
+  min-width: 0;
+  min-height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  font: 500 13px var(--font-serif), serif;
+  color: var(--muted);
+  white-space: normal;
+}
+.liver-layer-toggle button.active {
+  background: rgba(238, 124, 106, 0.1);
+  color: var(--coral);
+  box-shadow: inset 0 0 0 1px rgba(238, 124, 106, 0.22);
+}
+.liver-layer-toggle button:focus-visible {
+  outline: 2px solid var(--coral);
+  outline-offset: 1px;
+}
+.liver-layer-status {
+  padding: 10px 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  background: rgba(255, 253, 252, 0.94);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 20px rgba(75, 54, 40, 0.08);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: baseline;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.liver-layer-available {
+  font: 600 13px/1.35 var(--font-serif), serif;
+  color: var(--ink);
+}
+.liver-layer-planned {
+  font: 500 13px/1.35 var(--font-serif), serif;
+  color: var(--muted);
+}
+.liver-layer-unavailable {
+  margin: 0;
+  font: 500 13px/1.45 var(--font-serif), serif;
+  color: var(--muted);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .callout-body.report-callout {
   width: 240px;
   padding-top: 14px;
@@ -1128,21 +1249,9 @@ button:focus-visible, input:focus-visible, canvas:focus-visible {
     width: min(96vw, 1200px);
     height: min(92vh, 850px);
   }
-  .info-panel-tabs,
-  .info-panel.liver-report-mode,
-  .info-panel .liver-report-panel,
-  .info-panel #liver-report-panel {
-    grid-column: 1 / -1;
-  }
-  .info-panel.liver-report-mode {
-    display: flex;
-    flex-direction: column;
-    height: auto;
-    max-height: none;
-  }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 767px) {
   .liver-report-dialog-backdrop {
     padding: 0;
   }
@@ -1201,7 +1310,7 @@ button:focus-visible, input:focus-visible, canvas:focus-visible {
   max-width: 1720px;
   margin: 18px auto 0;
   display: grid;
-  grid-template-columns: 1.05fr repeat(5, 1fr);
+  grid-template-columns: minmax(0, 1.05fr) repeat(5, minmax(0, 1fr));
   gap: 16px;
 }
 .learning-cards article { min-height: 212px; min-width: 0; border: 1px solid var(--line); border-radius: 23px; background: rgba(255,251,244,.68); box-shadow: var(--shadow); padding: 13px 14px 12px; display: flex; flex-direction: column; overflow: hidden; }
@@ -1305,41 +1414,123 @@ button.organ-card-image:focus-visible { outline: 2px solid #8b6fc4; outline-offs
 
 @media (max-width: 1350px) {
   .app-shell { padding: 16px; }
-  .topbar { grid-template-columns: 1fr auto auto auto; gap: 12px; }
+  .topbar { grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 12px; }
   .search-box { display: none; }
-  .workspace { grid-template-columns: 250px minmax(500px,1fr) 300px; height: min(700px, calc(100vh - 105px)); }
-  .workspace.report-mode { grid-template-columns: 220px minmax(460px, 1fr) minmax(400px, 460px); }
-  .learning-cards { grid-template-columns: repeat(3, 1fr); --art-max: 300px; }
+  .workspace { grid-template-columns: minmax(0, 250px) minmax(0, 1fr) minmax(0, 300px); height: min(700px, calc(100vh - 105px)); }
+  .workspace.report-mode { grid-template-columns: minmax(0, 220px) minmax(0, 1fr) minmax(0, 460px); }
+  .learning-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); --art-max: 300px; }
 }
 
-@media (max-width: 1040px) {
-  .topbar { grid-template-columns: 1fr auto auto auto; }
+@media (max-width: 1199px) {
+  .topbar { grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 10px; }
   .main-nav button span { display: none; }
   .main-nav button { padding: 10px; }
-  .workspace { grid-template-columns: 210px minmax(450px,1fr); height: 690px; }
-  .info-panel { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1.2fr; gap: 12px 22px; max-height: none; }
-  .info-panel .description, .info-panel .rule, .info-panel h2, .key-facts, .medical-note { grid-column: 2; }
-  .info-kicker, .info-title-row { grid-column: 1; }
-  .info-panel { height: 330px; }
-  .workspace { height: auto; }
-  .organ-library, .viewer-shell { height: 650px; }
+  .workspace,
+  .workspace.report-mode {
+    grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+    height: auto;
+    min-height: 0;
+  }
+  .workspace > * { min-width: 0; max-width: 100%; }
+  .organ-library,
+  .viewer-shell {
+    height: min(650px, 72vh);
+    min-height: 480px;
+  }
+  .info-panel,
+  .info-panel.liver-report-mode,
+  .info-panel-tabs,
+  .info-panel #liver-learn-panel,
+  .info-panel #liver-report-panel,
+  .info-panel .liver-report-panel {
+    grid-column: 1 / -1;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .info-panel,
+  .info-panel.liver-report-mode {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    max-height: none;
+  }
 }
 
-@media (max-width: 760px) {
-  .app-shell { padding: 10px; overflow: hidden; }
-  .topbar { height: 58px; grid-template-columns: 1fr auto auto auto; }
-  .brand strong { font-size: 29px; }
+@media (max-width: 1024px) {
+  .viewer-shell.has-liver-layers {
+    height: auto;
+    min-height: 0;
+  }
+  .viewer-shell.has-liver-layers .viewer-stage {
+    height: min(650px, 72vh);
+    min-height: 480px;
+  }
+  .liver-layer-controls {
+    position: relative;
+    inset: auto;
+    z-index: 2;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 8px 12px 12px;
+    flex: none;
+    pointer-events: auto;
+  }
+  .liver-layer-toggle { width: 100%; }
+  .liver-layer-toggle button { flex: 1 1 96px; }
+  .liver-layer-status,
+  .liver-layer-unavailable {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 767px) {
+  .app-shell { padding: 8px 10px 12px; overflow-x: clip; }
+  .topbar {
+    height: 52px;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    gap: 6px;
+  }
+  .brand { min-width: 0; overflow: hidden; }
+  .brand strong { font-size: clamp(18px, 5.8vw, 26px); }
+  .brand em { display: none; }
   .main-nav { display: none; }
   .profile span { width: 34px; height: 34px; }
-  .mobile-library-trigger { display: flex; }
-  .workspace { display: block; margin-top: 8px; }
-  .viewer-shell { height: 68vh; min-height: 520px; border-radius: 22px; }
+  .mobile-library-trigger { display: flex; flex: none; }
+  .language-current,
+  .language-switcher svg:last-of-type { display: none; }
+  .language-switcher { width: 38px; padding: 0; justify-content: center; gap: 0; }
+  .workspace,
+  .workspace.report-mode {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 0;
+    margin-top: 8px;
+    gap: 10px;
+  }
+  .workspace > * { min-width: 0; width: 100%; max-width: 100%; }
+  .viewer-shell {
+    height: auto;
+    min-height: 0;
+    border-radius: 22px;
+  }
+  .viewer-stage,
+  .viewer-shell.has-liver-layers .viewer-stage {
+    height: clamp(480px, 70vh, 560px);
+    min-height: 0;
+  }
   .organ-library {
     position: fixed;
     z-index: 42;
     left: 8px;
     right: 8px;
     bottom: 8px;
+    width: auto;
+    max-width: none;
     height: min(76vh, 650px);
     transform: translateY(110%);
     border-radius: 26px;
@@ -1348,37 +1539,77 @@ button.organ-card-image:focus-visible { outline: 2px solid #8b6fc4; outline-offs
   .organ-library.open { transform: translateY(0); }
   .panel-heading .mobile-close { display: grid; margin-inline-start: auto; margin-inline-end: 7px; }
   .drawer-backdrop { display: block; position: fixed; inset: 0; z-index: 40; border: 0; background: rgba(52,39,30,.24); backdrop-filter: blur(5px); }
-  .organ-list { display: grid; grid-template-columns: 1fr 1fr; }
+  .organ-list { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .organ-item { min-height: 76px; }
-  .info-panel { height: auto; margin-top: 10px; display: block; border-radius: 22px; }
-  .learning-cards { grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; --art-max: 320px; }
+  .info-panel,
+  .info-panel.liver-report-mode {
+    height: auto;
+    width: 100%;
+    margin-top: 0;
+    display: flex;
+    flex-direction: column;
+    border-radius: 22px;
+  }
+  .learning-cards { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 10px; --art-max: 320px; }
   .learning-cards article { border-radius: 20px; }
   .curiosity-card { display: none !important; }
-  .viewer-tools { top: auto; bottom: 12px; left: 10px; right: 10px; transform: none; width: auto; height: 61px; flex-direction: row; justify-content: space-around; padding: 4px; border-radius: 15px; }
-  .tool-button { width: 51px; height: 51px; }
+  .viewer-tools {
+    top: auto;
+    bottom: 10px;
+    inset-inline: 10px;
+    transform: none;
+    width: auto;
+    height: 56px;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    justify-content: space-around;
+    padding: 4px;
+    border-radius: 15px;
+  }
+  .tool-button { width: auto; height: 48px; flex: 1 1 0; min-width: 0; }
   .tool-button:nth-last-child(1) { border: 0; border-radius: 12px; }
   .tool-button span { display: none; }
-  .auto-rotate { bottom: 82px; right: 10px; }
-  .view-caption { left: 12px; bottom: 84px; }
+  .auto-rotate {
+    inset-inline-end: 10px;
+    inset-inline-start: auto;
+    bottom: 74px;
+    max-width: calc(50% - 14px);
+    z-index: 4;
+  }
+  .view-caption {
+    inset-inline-start: 12px;
+    inset-inline-end: auto;
+    bottom: 74px;
+    max-width: calc(50% - 16px);
+    z-index: 3;
+    overflow: hidden;
+  }
+  .view-caption strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tip-note { width: 130px; min-height: 113px; padding: 11px; }
   .tip-note p { font-size: 12px; }
   .callout-body { width: 148px; top: -26px; }
-  .compare-strip { grid-template-columns: 1fr auto 1fr auto; }
+  .compare-strip { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; }
   .compare-strip dl { display: none; }
   .report-view-controls {
     inset-inline-start: 10px;
     top: 10px;
-    width: min(280px, calc(100% - 150px));
+    width: min(280px, calc(100% - 24px));
+    max-width: calc(100% - 24px);
+  }
+  .liver-layer-controls {
+    margin: 0;
+    width: 100%;
+    padding: 8px 10px 10px;
   }
   .report-view-legend-title { font-size: 13px; }
   .report-view-legend li { font-size: 13px; }
 }
 
 @media (max-width: 470px) {
-  .brand strong { font-size: 25px; }
-  .viewer-shell { min-height: 485px; height: 66vh; }
-  .organ-list { grid-template-columns: 1fr; }
-  .learning-cards { grid-template-columns: 1fr; --art-max: 360px; }
+  .brand strong { font-size: clamp(16px, 5.2vw, 22px); }
+  .profile svg { display: none; }
+  .organ-list { grid-template-columns: minmax(0, 1fr); }
+  .learning-cards { grid-template-columns: minmax(0, 1fr); --art-max: 360px; }
   .organ-library .view-all { margin-bottom: 8px; }
   .tip-note { display: none; }
   .specimen-stamp { width: 68px; height: 68px; }
@@ -1633,7 +1864,7 @@ button.organ-card-image:focus-visible { outline: 2px solid #8b6fc4; outline-offs
 .authoring-panel code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .authoring-panel button { flex: none; padding: 4px 9px; border: 1px solid var(--line); border-radius: 7px; background: rgba(255,255,255,.5); cursor: pointer; font-size: 10px; }
 
-@media (max-width: 760px) {
+@media (max-width: 767px) {
   .quiz-bar { inset-inline: 10px; top: 10px; gap: 10px; padding: 11px 11px 11px 15px; }
   .quiz-prompt strong { font-size: 18px; }
   .quiz-meta small { display: none; }

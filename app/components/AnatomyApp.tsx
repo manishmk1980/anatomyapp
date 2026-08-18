@@ -136,6 +136,7 @@ export function AnatomyApp({ locale, dictionary }: { locale: LocaleConfig; dicti
   const [mobileLibrary, setMobileLibrary] = useState(false);
   const [quizActive, setQuizActive] = useState(false);
   const [liverPanelMode, setLiverPanelMode] = useState<LiverPanelMode>("learn");
+  const [liverLayer, setLiverLayer] = useState<"overview" | "vascular" | "biliary">("overview");
   const [liverReportVisual, setLiverReportVisual] = useState<LiverReportVisualState>(EMPTY_LIVER_REPORT_VISUAL);
   const [liverReportDialogOpen, setLiverReportDialogOpen] = useState(false);
   const liverReportOpenRef = useRef<HTMLButtonElement>(null);
@@ -176,6 +177,7 @@ export function AnatomyApp({ locale, dictionary }: { locale: LocaleConfig; dicti
     setCompare(false);
     setQuizActive(false);
     setLiverPanelMode("learn");
+    setLiverLayer("overview");
     setLiverReportVisual(EMPTY_LIVER_REPORT_VISUAL);
     setLiverReportDialogOpen(false);
   };
@@ -201,11 +203,11 @@ export function AnatomyApp({ locale, dictionary }: { locale: LocaleConfig; dicti
           <em>{t.brand.tagline}</em>
         </button>
         <nav className="main-nav" aria-label="Primary navigation">
-          <button className="active"><Compass size={17} /> {t.nav.explore}</button>
-          <button><BrainCircuit size={17} /> {t.nav.systems}</button>
-          <button onClick={() => setModal("lesson")}><BookOpen size={17} /> {t.nav.lessons}</button>
-          <button><LibraryBig size={17} /> {t.nav.library}</button>
-          <button><NotebookPen size={17} /> {t.nav.notes}</button>
+          <button className="active"><Compass size={17} /> <span>{t.nav.explore}</span></button>
+          <button><BrainCircuit size={17} /> <span>{t.nav.systems}</span></button>
+          <button onClick={() => setModal("lesson")}><BookOpen size={17} /> <span>{t.nav.lessons}</span></button>
+          <button><LibraryBig size={17} /> <span>{t.nav.library}</span></button>
+          <button><NotebookPen size={17} /> <span>{t.nav.notes}</span></button>
         </nav>
         <label className="search-box">
           <Search size={17} />
@@ -260,6 +262,9 @@ export function AnatomyApp({ locale, dictionary }: { locale: LocaleConfig; dicti
           quizActive={quizActive}
           onQuizExit={() => setQuizActive(false)}
           reportVisual={organId === "liver" ? liverReportVisual : EMPTY_LIVER_REPORT_VISUAL}
+          liverLayer={liverLayer}
+          onLiverLayerChange={setLiverLayer}
+          showLiverLayers={organId === "liver" && liverPanelMode === "learn" && !liverReportDialogOpen}
         />
 
         <aside className={`info-panel ${isLiverReportMode ? "liver-report-mode" : ""}`} ref={contentRef}>

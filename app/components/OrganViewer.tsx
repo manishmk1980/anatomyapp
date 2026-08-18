@@ -18,6 +18,12 @@ import type { Hotspot, Organ } from "../i18n/merge";
 import { format, type UiDictionary } from "../i18n/types";
 import type { AnatomyViewer } from "../lib/three/viewer";
 import { EMPTY_LIVER_REPORT_VISUAL, type LiverReportVisualState } from "../lib/liver-report-visual";
+import {
+  buildLayerEducationalHotspots,
+  semanticIdForHotspot,
+  type LiverEducationalLayer,
+} from "../lib/liver-structure-registry";
+import { LiverLayerControls } from "./LiverLayerControls";
 
 type Props = {
   organ: Organ;
@@ -29,6 +35,9 @@ type Props = {
   quizActive: boolean;
   onQuizExit: () => void;
   reportVisual?: LiverReportVisualState;
+  liverLayer?: LiverEducationalLayer;
+  onLiverLayerChange?: (layer: LiverEducationalLayer) => void;
+  showLiverLayers?: boolean;
 };
 
 /** Fisher–Yates. The quiz asks for every structure once, in a fresh order. */
@@ -174,6 +183,9 @@ export function OrganViewer({
   quizActive,
   onQuizExit,
   reportVisual = EMPTY_LIVER_REPORT_VISUAL,
+  liverLayer = "overview",
+  onLiverLayerChange,
+  showLiverLayers = false,
 }: Props) {
   const mountRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<AnatomyViewer | null>(null);
@@ -182,6 +194,9 @@ export function OrganViewer({
   const canvasLabelRef = useRef(t.viewer.canvas);
   const reportVisualRef = useRef(reportVisual);
   const reportViewRef = useRef(true);
+  const liverLayerRef = useRef(liverLayer);
+  const prevOrganIdRef = useRef(organ.id);
+  const prevLiverLayerRef = useRef(liverLayer);
   const [selected, setSelected] = useState<Hotspot | null>(null);
   const [loading, setLoading] = useState(true);
   const [progress, setProgress] = useState(0);
@@ -202,6 +217,7 @@ export function OrganViewer({
 
   // The viewer captures its callbacks once, so live handlers go through refs.
   const pickRef = useRef<(hotspot: Hotspot) => void>(() => {});
+  const selectRef = useRef<(hotspot: Hotspot | null) => void>(() => {});
   const authorRef = useRef<(point: { x: number; y: number; z: number }) => void>(() => {});
   useEffect(() => {
     authorRef.current = setAuthorPoint;
@@ -236,6 +252,27 @@ export function OrganViewer({
   }, [reportViewEnabled]);
 
   useEffect(() => {
+    liverLayerRef.current = liverLayer;
+  }, [liverLayer]);
+
+  const educationalHotspots = useMemo(() => {
+    if (organ.id !== "liver") return organ.hotspots;
+    return buildLayerEducationalHotspots(liverLayer, organ.hotspots);
+  }, [organ.id, organ.hotspots, liverLayer]);
+
+  const handleSelect = useCallback((hotspot: Hotspot | null) => {
+    setSelected(hotspot);
+    if (hotspot && organ.id === "liver" && !hotspot.id.startsWith("report-")) {
+      const semanticId = semanticIdForHotspot(hotspot.id);
+      if (semanticId) viewerRef.current?.focusLiverStructure(semanticId);
+    }
+  }, [organ.id]);
+
+  useEffect(() => {
+    selectRef.current = handleSelect;
+  }, [handleSelect]);
+
+  useEffect(() => {
     canvasLabelRef.current = t.viewer.canvas;
     viewerRef.current?.setCanvasLabel(t.viewer.canvas);
   }, [t.viewer.canvas]);
@@ -247,7 +284,7 @@ export function OrganViewer({
     void import("../lib/three/viewer").then(({ AnatomyViewer: Viewer }) => {
       if (cancelled || !mountRef.current) return;
       const activeViewer = new Viewer(mountRef.current, {
-        onSelect: setSelected,
+        onSelect: (hotspot) => selectRef.current(hotspot),
         onLoading: (isLoading, value) => {
           setLoading(isLoading);
           setProgress(value);
@@ -262,7 +299,10 @@ export function OrganViewer({
       activeViewer.setAutoRotate(autoRotateRef.current);
       activeViewer.setAuthoring(authoringRef.current);
       const current = organRef.current;
-      activeViewer.setOrgan(current.model, current.hotspots, current.accent).then(() => {
+      const initialHotspots = current.id === "liver"
+        ? buildLayerEducationalHotspots(liverLayerRef.current, current.hotspots)
+        : current.hotspots;
+      activeViewer.setOrgan(current.model, initialHotspots, current.accent).then(() => {
         if (cancelled) return;
         const visual = reportVisualRef.current;
         activeViewer.setReportVisualState(visual.applied ? visual : null);
@@ -281,7 +321,10 @@ export function OrganViewer({
   }, []);
 
   useEffect(() => {
-    viewerRef.current?.setOrgan(organ.model, organ.hotspots, organ.accent).then(() => {
+    const loadHotspots = organ.id === "liver"
+      ? buildLayerEducationalHotspots(liverLayerRef.current, organ.hotspots)
+      : organ.hotspots;
+    viewerRef.current?.setOrgan(organ.model, loadHotspots, organ.accent).then(() => {
       const viewer = viewerRef.current;
       if (!viewer) return;
       const visual = reportVisualRef.current;
@@ -293,6 +336,22 @@ export function OrganViewer({
       setProgress(0);
     });
   }, [organ]);
+
+  useEffect(() => {
+    if (organ.id !== "liver" || quizActive) {
+      prevOrganIdRef.current = organ.id;
+      prevLiverLayerRef.current = liverLayer;
+      return;
+    }
+    if (prevOrganIdRef.current !== organ.id) {
+      prevOrganIdRef.current = organ.id;
+      prevLiverLayerRef.current = liverLayer;
+      return;
+    }
+    if (prevLiverLayerRef.current === liverLayer) return;
+    prevLiverLayerRef.current = liverLayer;
+    viewerRef.current?.setAnatomyHotspots(educationalHotspots);
+  }, [organ.id, liverLayer, educationalHotspots, quizActive]);
 
   // A spinning specimen makes "click the mitral valve" a game of chance, so the
   // quiz holds the model still and restores the user's setting on exit.
@@ -339,7 +398,11 @@ export function OrganViewer({
   ];
 
   return (
-    <section className="viewer-shell" aria-label={format(t.viewer.title, { organ: organ.name })}>
+    <section
+      className={`viewer-shell${showLiverLayers && !quizActive ? " has-liver-layers" : ""}`}
+      aria-label={format(t.viewer.title, { organ: organ.name })}
+    >
+      <div className="viewer-stage">
       <div className="viewer-glow" style={{ "--organ-accent": organ.accent } as React.CSSProperties} />
       <div ref={mountRef} className="three-mount" />
 
@@ -432,7 +495,7 @@ export function OrganViewer({
 
       {/* Screen-reader equivalent of the dots, which live in the canvas. */}
       <ul className="hotspot-index" aria-label={t.viewer.structures}>
-        {organ.hotspots.map((hotspot) => (
+        {(showLiverLayers && !quizActive ? educationalHotspots : organ.hotspots).map((hotspot) => (
           <li key={hotspot.id}>{hotspot.label}: {hotspot.detail}</li>
         ))}
       </ul>
@@ -491,6 +554,10 @@ export function OrganViewer({
         <span>{t.viewer.caption}</span>
         <strong>{organ.scientificName}</strong>
       </div>
+      </div>
+      {showLiverLayers && onLiverLayerChange && !quizActive && (
+        <LiverLayerControls layer={liverLayer} onLayerChange={onLiverLayerChange} />
+      )}
     </section>
   );
 }

@@ -106,3 +106,61 @@ test("classify helper stays deterministic", async () => {
   assert.match(source, /if \(parsedMin > parsedMax\)/);
   assert.doesNotMatch(source, /openai|gpt|infer disease/i);
 });
+
+function maxWidthMediaBlocks(css) {
+  const blocks = [];
+  const opener = /@media \(max-width: (\d+)px\)\s*\{/g;
+  let match;
+  while ((match = opener.exec(css))) {
+    let depth = 1;
+    let index = match.index + match[0].length;
+    const start = index;
+    while (index < css.length && depth > 0) {
+      const character = css[index];
+      if (character === "{") depth += 1;
+      else if (character === "}") depth -= 1;
+      index += 1;
+    }
+    blocks.push({ width: Number(match[1]), body: css.slice(start, index - 1) });
+  }
+  return blocks;
+}
+
+test("responsive CSS uses shrinking grid tracks and in-flow liver layers", async () => {
+  const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  assert.match(css, /overflow-x:\s*clip/);
+  assert.match(css, /grid-template-columns:\s*minmax\(0,\s*285px\)\s*minmax\(0,\s*1fr\)\s*minmax\(0,\s*330px\)/);
+  assert.match(css, /@media \(max-width: 1199px\)/);
+
+  const mobileCss = maxWidthMediaBlocks(css)
+    .filter((block) => block.width < 768)
+    .map((block) => block.body)
+    .join("\n");
+  assert.match(mobileCss, /\S/, "expected a mobile breakpoint below 768px");
+  assert.match(
+    mobileCss,
+    /\.main-nav(?:\s+button(?:\s+span)?)?\s*\{[^}]*display:\s*none/,
+    "expected mobile rules to hide or compact desktop navigation",
+  );
+  assert.match(
+    mobileCss,
+    /\.brand em\s*\{[^}]*display:\s*none/,
+    "expected mobile rules to hide or compact the desktop tagline",
+  );
+  assert.match(
+    mobileCss,
+    /\.workspace(?:,\s*\.workspace\.report-mode)?\s*\{[^}]*flex-direction:\s*column/,
+    "expected mobile layout to become a single-column flow",
+  );
+
+  assert.match(css, /@media \(max-width: 1024px\)[\s\S]*?\.liver-layer-controls[\s\S]*?position:\s*relative/);
+  assert.doesNotMatch(css, /minmax\(620px/);
+});
+
+test("metadata uses the public site URL instead of a preview domain", async () => {
+  const layout = await readFile(new URL("../app/[locale]/layout.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(layout, /anatomy-atelier\.openai\.site/);
+  assert.match(layout, /NEXT_PUBLIC_SITE_URL/);
+  assert.match(layout, /http:\/\/localhost:3000/);
+  assert.match(layout, /\/site\.webmanifest/);
+});
