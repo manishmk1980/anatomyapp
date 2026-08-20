@@ -4,6 +4,13 @@ import gsap from "gsap";
 import type { Hotspot } from "../../i18n/merge";
 import type { LiverReportVisualState } from "../liver-report-visual";
 import { getCameraPresetForSemanticId, type LiverSemanticId } from "../liver-structure-registry";
+import type { ClinicalVisualEffect } from "../types/clinical-report";
+import {
+  buildClinicalAnnotationHotspot,
+  CLINICAL_ANNOTATION_ID,
+  pickClinicalTintHex,
+  resolveClinicalFocus,
+} from "../clinical-visual-reaction";
 import { AnatomyAssetManager, type LoadedOrgan } from "./loaders";
 import { HotspotLayer } from "./hotspots";
 
@@ -28,12 +35,15 @@ const HOME_CAMERA = { x: 0, y: 1.05, z: 8.2 };
 const HOME_TARGET = { x: 0, y: 0.02, z: 0 };
 const REPORT_TINT = new THREE.Color("#d4a24a");
 const REPORT_EMISSIVE = new THREE.Color("#c4923a");
+const CLINICAL_PIN_PIXELS = 52;
 
 type MaterialSnapshot = {
   material: THREE.MeshStandardMaterial;
   color: THREE.Color;
   emissive: THREE.Color;
   emissiveIntensity: number;
+  roughness: number;
+  metalness: number;
 };
 
 function reportMarkerToHotspot(marker: LiverReportVisualState["markers"][number]): Hotspot {
@@ -55,6 +65,7 @@ export class AnatomyViewer {
   private assets: AnatomyAssetManager;
   private hotspots = new HotspotLayer();
   private reportLayer = new HotspotLayer("report-hotspot-layer", { variant: "report" });
+  private clinicalLayer = new HotspotLayer("clinical-hotspot-layer", { variant: "report" });
   private callbacks: ViewerCallbacks;
   private container: HTMLElement;
   private organ: LoadedOrgan | null = null;
@@ -100,6 +111,10 @@ export class AnatomyViewer {
   private reportState: LiverReportVisualState | null = null;
   private reportViewEnabled = false;
   private reportSnapshots: MaterialSnapshot[] = [];
+  private clinicalEffects: ClinicalVisualEffect[] = [];
+  private clinicalPulseTween: gsap.core.Tween | null = null;
+  private clinicalPinEl: HTMLElement | null = null;
+  private clinicalPinId: string | null = null;
 
   constructor(container: HTMLElement, callbacks: ViewerCallbacks) {
     this.container = container;
@@ -284,6 +299,7 @@ export class AnatomyViewer {
       this.fadeTween = null;
       this.setDepthPrepass(outgoing, false);
       this.clearReportVisuals(false);
+      this.clearClinicalLayer();
       this.hotspots.clear();
       this.busy(0.8);
       await gsap.to(outgoing.pivot.scale, {
@@ -430,9 +446,11 @@ export class AnatomyViewer {
     if (!this.hotspots.update(this.camera, delta, this.selectedId, this.hoveredId)) this.dirty = true;
     else this.dirty = false;
     if (!this.reportLayer.update(this.camera, delta, this.selectedId, this.hoveredId)) this.dirty = true;
+    if (!this.clinicalLayer.update(this.camera, delta, this.selectedId, this.hoveredId)) this.dirty = true;
     if (now < this.busyUntil) this.dirty = true;
 
     this.positionCallout();
+    this.positionClinicalPin();
     this.renderer.render(this.scene, this.camera);
   };
 
@@ -466,6 +484,7 @@ export class AnatomyViewer {
     this.renderer.setSize(this.width, this.height, false);
     this.hotspots.setPixelSize(DOT_PIXELS, this.height, CAMERA_FOV);
     this.reportLayer.setPixelSize(REPORT_DOT_PIXELS, this.height, CAMERA_FOV);
+    this.clinicalLayer.setPixelSize(CLINICAL_PIN_PIXELS, this.height, CAMERA_FOV);
     this.dirty = true;
   }
 
@@ -504,6 +523,7 @@ export class AnatomyViewer {
     }
 
     const marker =
+      (!this.quizMode && this.clinicalLayer.pick(event.offsetX, event.offsetY, this.camera, this.width, this.height)) ||
       (!this.quizMode && this.reportLayer.pick(event.offsetX, event.offsetY, this.camera, this.width, this.height)) ||
       this.hotspots.pick(event.offsetX, event.offsetY, this.camera, this.width, this.height);
     if (this.quizMode) {
@@ -574,6 +594,7 @@ export class AnatomyViewer {
     this.hoverProbe = null;
     if (!probe) return;
     const marker =
+      this.clinicalLayer.pick(probe.x, probe.y, this.camera, this.width, this.height) ||
       this.reportLayer.pick(probe.x, probe.y, this.camera, this.width, this.height) ||
       this.hotspots.pick(probe.x, probe.y, this.camera, this.width, this.height);
     const id = marker?.hotspot.id ?? null;
@@ -589,7 +610,8 @@ export class AnatomyViewer {
     this.busy(0.4);
     const marker =
       this.hotspots.list.find((item) => item.hotspot.id === id) ??
-      this.reportLayer.list.find((item) => item.hotspot.id === id);
+      this.reportLayer.list.find((item) => item.hotspot.id === id) ??
+      this.clinicalLayer.list.find((item) => item.hotspot.id === id);
     this.callbacks.onSelect(marker?.hotspot ?? null);
   }
 
@@ -605,11 +627,34 @@ export class AnatomyViewer {
     this.dirty = true;
   }
 
+  attachClinicalPin(element: HTMLElement | null) {
+    this.clinicalPinEl = element;
+    this.positionClinicalPin();
+    this.dirty = true;
+  }
+
+  private positionClinicalPin() {
+    if (!this.clinicalPinEl || !this.clinicalPinId) {
+      if (this.clinicalPinEl) this.clinicalPinEl.style.visibility = "hidden";
+      return;
+    }
+    const point = this.clinicalLayer.screenPosition(this.clinicalPinId, this.camera, this.width, this.height);
+    if (!point) {
+      this.clinicalPinEl.style.visibility = "hidden";
+      return;
+    }
+    this.clinicalPinEl.style.visibility = "visible";
+    this.clinicalPinEl.style.transform = `translate3d(${Math.round(point.x)}px, ${Math.round(point.y)}px, 0)`;
+    this.clinicalPinEl.dataset.side = point.x > this.width * 0.58 ? "left" : "right";
+    this.clinicalPinEl.dataset.behind = point.opacity < 0.28 ? "true" : "false";
+  }
+
   private positionCallout() {
     if (!this.calloutEl || !this.selectedId) return;
     const point =
       this.hotspots.screenPosition(this.selectedId, this.camera, this.width, this.height) ??
-      this.reportLayer.screenPosition(this.selectedId, this.camera, this.width, this.height);
+      this.reportLayer.screenPosition(this.selectedId, this.camera, this.width, this.height) ??
+      this.clinicalLayer.screenPosition(this.selectedId, this.camera, this.width, this.height);
     if (!point) return;
     this.calloutEl.style.transform = `translate3d(${Math.round(point.x)}px, ${Math.round(point.y)}px, 0)`;
     this.calloutEl.dataset.side = point.x > this.width * 0.6 ? "left" : "right";
@@ -660,9 +705,13 @@ export class AnatomyViewer {
   focusLiverStructure(semanticId: LiverSemanticId) {
     const preset = getCameraPresetForSemanticId(semanticId);
     if (!preset) return;
-    this.interactionUntil = performance.now() + 3000;
-    this.tween(this.camera.position, { ...preset.position, duration: 0.85, ease: "power2.out" });
-    this.tween(this.controls.target, { ...preset.target, duration: 0.85, ease: "power2.out" });
+    this.focusCamera(preset.position, preset.target);
+  }
+
+  private focusCamera(position: { x: number; y: number; z: number }, target: { x: number; y: number; z: number }) {
+    this.interactionUntil = performance.now() + 4500;
+    this.tween(this.camera.position, { ...position, duration: 0.95, ease: "power2.out" });
+    this.tween(this.controls.target, { ...target, duration: 0.95, ease: "power2.out" });
   }
 
   zoom(direction: 1 | -1) {
@@ -753,6 +802,7 @@ export class AnatomyViewer {
     this.reportLayer.clear();
     if (!this.organ || !this.reportState?.applied || !this.reportViewEnabled) {
       this.reportLayer.setVisible(false);
+      this.applyClinicalVisualEffects(false);
       this.dirty = true;
       return;
     }
@@ -767,19 +817,128 @@ export class AnatomyViewer {
     }
     this.reportLayer.setVisible(true);
     if (this.reportState.tissueAlert) this.applyTissueTint();
+    this.applyClinicalVisualEffects(false);
     this.busy(0.4);
+  }
+
+  private snapshotMaterial(material: THREE.MeshStandardMaterial) {
+    if (this.reportSnapshots.some((snapshot) => snapshot.material === material)) return;
+    this.reportSnapshots.push({
+      material,
+      color: material.color.clone(),
+      emissive: material.emissive.clone(),
+      emissiveIntensity: material.emissiveIntensity,
+      roughness: material.roughness,
+      metalness: material.metalness,
+    });
+  }
+
+  setClinicalVisualEffects(effects: ClinicalVisualEffect[]) {
+    this.restoreReportMaterials();
+    this.clinicalEffects = effects;
+    this.applyClinicalVisualEffects(true);
+  }
+
+  clearClinicalVisualEffects() {
+    this.restoreReportMaterials();
+    this.clinicalEffects = [];
+    this.clearClinicalLayer();
+    this.applyClinicalVisualEffects(false);
+  }
+
+  private clearClinicalLayer() {
+    this.clinicalPulseTween?.kill();
+    this.clinicalPulseTween = null;
+    this.clinicalLayer.clear();
+    this.clinicalPinId = null;
+    this.positionClinicalPin();
+  }
+
+  private applyClinicalVisualEffects(animateFocus: boolean) {
+    if (!this.organ || !this.clinicalEffects.length) {
+      this.clearClinicalLayer();
+      this.dirty = true;
+      return;
+    }
+
+    const effects = this.clinicalEffects;
+    const tint = new THREE.Color(pickClinicalTintHex(effects));
+    const overlay = effects.find((effect) => effect.effect === "segment-overlay");
+    const peakIntensity = Math.max(...effects.map((effect) => effect.intensity), 1);
+    const lerpAmount = 0.38 + peakIntensity * 0.08;
+
+    for (const material of this.materials(this.organ)) {
+      if (!(material instanceof THREE.MeshStandardMaterial)) continue;
+      this.snapshotMaterial(material);
+      material.color.lerp(tint, lerpAmount);
+      material.emissive.copy(tint);
+      material.emissiveIntensity = 0.08;
+      if (overlay) {
+        material.roughness = Math.min(1, material.roughness + 0.12);
+        material.metalness = Math.max(0, material.metalness - 0.05);
+      }
+    }
+
+    this.pulseClinicalEmissive();
+    this.attachClinicalAnnotation(effects);
+
+    const focus = resolveClinicalFocus(effects);
+    if (animateFocus && focus) {
+      this.focusCamera(focus.camera.position, focus.camera.target);
+    }
+
+    this.busy(1.7);
+    this.dirty = true;
+  }
+
+  private attachClinicalAnnotation(effects: ClinicalVisualEffect[]) {
+    if (!this.organ) return;
+    const hotspot = buildClinicalAnnotationHotspot(effects);
+    this.clinicalLayer.clear();
+    if (!hotspot) {
+      this.clinicalPinId = null;
+      this.positionClinicalPin();
+      return;
+    }
+    this.clinicalLayer.attach(this.organ.pivot, [hotspot], this.organ.meshes);
+    this.clinicalLayer.setPixelSize(CLINICAL_PIN_PIXELS, this.height, CAMERA_FOV);
+    this.clinicalLayer.setVisible(true);
+    this.clinicalPinId = CLINICAL_ANNOTATION_ID;
+    this.positionClinicalPin();
+  }
+
+  private pulseClinicalEmissive() {
+    this.clinicalPulseTween?.kill();
+    const snapshots = this.reportSnapshots;
+    if (!snapshots.length) return;
+    const state = { intensity: 0 };
+    this.clinicalPulseTween = gsap.to(state, {
+      intensity: 0.4,
+      duration: 0.75,
+      yoyo: true,
+      repeat: 1,
+      ease: "sine.inOut",
+      onUpdate: () => {
+        for (const snapshot of snapshots) {
+          snapshot.material.emissiveIntensity = 0.08 + state.intensity;
+        }
+        this.dirty = true;
+      },
+      onComplete: () => {
+        for (const snapshot of snapshots) {
+          snapshot.material.emissiveIntensity = 0.22;
+        }
+        this.clinicalPulseTween = null;
+        this.dirty = true;
+      },
+    });
   }
 
   private applyTissueTint() {
     if (!this.organ || this.reportSnapshots.length) return;
     for (const material of this.materials(this.organ)) {
       if (!(material instanceof THREE.MeshStandardMaterial)) continue;
-      this.reportSnapshots.push({
-        material,
-        color: material.color.clone(),
-        emissive: material.emissive.clone(),
-        emissiveIntensity: material.emissiveIntensity,
-      });
+      this.snapshotMaterial(material);
       material.color.lerp(REPORT_TINT, 0.2);
       material.emissive.copy(REPORT_EMISSIVE);
       material.emissiveIntensity = 0.16;
@@ -788,10 +947,14 @@ export class AnatomyViewer {
   }
 
   private restoreReportMaterials() {
+    this.clinicalPulseTween?.kill();
+    this.clinicalPulseTween = null;
     for (const snapshot of this.reportSnapshots) {
       snapshot.material.color.copy(snapshot.color);
       snapshot.material.emissive.copy(snapshot.emissive);
       snapshot.material.emissiveIntensity = snapshot.emissiveIntensity;
+      snapshot.material.roughness = snapshot.roughness;
+      snapshot.material.metalness = snapshot.metalness;
     }
     this.reportSnapshots = [];
     this.dirty = true;
@@ -802,6 +965,9 @@ export class AnatomyViewer {
     this.loadRequest += 1;
     cancelAnimationFrame(this.frame);
     gsap.killTweensOf(this.camera.position);
+    gsap.killTweensOf(this.controls.target);
+    this.clinicalPulseTween?.kill();
+    this.clinicalPulseTween = null;
     this.controls.removeEventListener("start", this.onControlStart);
     this.controls.dispose();
     this.resizeObserver.disconnect();
@@ -818,6 +984,7 @@ export class AnatomyViewer {
     this.restoreReportMaterials();
     this.hotspots.dispose();
     this.reportLayer.dispose();
+    this.clinicalLayer.dispose();
     this.depthMaterial.dispose();
     this.assets.dispose();
     this.scene.environment?.dispose();

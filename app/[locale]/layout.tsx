@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
+import Script from "next/script";
 import { getLocale, isLocale, localeCodes, locales } from "../i18n/config";
 import { fontClassName } from "../i18n/fonts";
 import { getDictionary } from "../i18n/dictionaries";
@@ -34,7 +35,7 @@ export async function generateMetadata({
     metadataBase: new URL(`${siteUrl}/`),
     title: ui.meta.title,
     description: ui.meta.description,
-    applicationName: "Anatomy Atelier",
+    applicationName: "Anatomy Care",
     alternates: {
       canonical: `/${locale}`,
       // Lets search engines serve the right language and offer the rest.
@@ -61,7 +62,7 @@ export async function generateMetadata({
     },
     openGraph: {
       type: "website",
-      siteName: "Anatomy Atelier",
+      siteName: "Anatomy Care",
       locale: config.intl,
       alternateLocale: locales.filter((entry) => entry.code !== locale).map((entry) => entry.intl),
       title: ui.meta.ogTitle,
@@ -84,10 +85,29 @@ export default async function LocaleLayout({
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const config = getLocale(locale);
+  const medicalJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "MedicalWebPage",
+    name: "Anatomy Care - Liver Learning",
+    about: [
+      { "@type": "MedicalCondition", name: "Hepatic steatosis" },
+      { "@type": "MedicalCondition", name: "Cholestasis" },
+      { "@type": "AnatomicalStructure", name: "Liver segment VI" },
+    ],
+    inLanguage: config.code,
+    educationalUse: "medical-education",
+  };
 
   return (
     <html lang={config.code} dir={config.dir}>
-      <body className={fontClassName(config.script)}>{children}</body>
+      <body className={fontClassName(config.script)} suppressHydrationWarning={true}>
+        <Script
+          id="medical-education-jsonld"
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(medicalJsonLd) }}
+        />
+        {children}
+      </body>
     </html>
   );
 }

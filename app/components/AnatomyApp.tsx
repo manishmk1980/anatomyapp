@@ -26,11 +26,17 @@ import {
 import {
   LiverReportCompactSummary,
   LiverReportEntryDialog,
+  AppliedClinicalAuditSummary,
   useLiverReportForm,
 } from "./LiverReportPanel";
 import { OrganViewer } from "./OrganViewer";
+import { ReportUploadModal } from "./report/ReportUploadModal";
+import { EducationalContextPanel } from "./EducationalContextPanel";
 import type { OrganId } from "../lib/anatomy-data";
+import { auditRawReport } from "../lib/report-auditor";
+import { mapFindingsToVisualEffects } from "../lib/clinical-rules-engine";
 import { EMPTY_LIVER_REPORT_VISUAL, type LiverReportVisualState } from "../lib/liver-report-visual";
+import type { ClinicalVisualEffect, AuditedClinicalReport } from "../lib/types/clinical-report";
 import type { LocaleConfig } from "../i18n/config";
 import { locales } from "../i18n/config";
 import { buildOrgans, indexOrgans, type Organ } from "../i18n/merge";
@@ -38,6 +44,29 @@ import { format, type Dictionary, type UiDictionary } from "../i18n/types";
 
 type Modal = "lesson" | "quiz" | "animation" | "system" | null;
 type LiverPanelMode = "learn" | "report";
+type LiverLayer = "overview" | "vascular" | "biliary";
+
+const SEGMENT_6_EFFECT: ClinicalVisualEffect = {
+  id: "query-segment-6",
+  organId: "liver",
+  targetIds: ["liver.segment.6"],
+  effect: "focal-marker",
+  intensity: 2,
+  source: "manual",
+  localization: "segment",
+  confidence: 0.9,
+  explanation: "Loaded from route query parameter.",
+};
+
+function inferLiverLayer(effects: ClinicalVisualEffect[]): LiverLayer | null {
+  if (effects.some((effect) => effect.targetIds.includes("liver.biliary-tree"))) {
+    return "biliary";
+  }
+  if (effects.some((effect) => effect.targetIds.some((target) => target.startsWith("liver.segment.")))) {
+    return "overview";
+  }
+  return null;
+}
 
 /**
  * Renders an organ illustration, or its accent glyph for organs that ship as a
@@ -66,6 +95,8 @@ function OrganArt({
     );
   }
   return (
+    // Native img: organ art is a static public asset with mix-blend CSS; next/image is not required here.
+    // eslint-disable-next-line @next/next/no-img-element
     <img
       key={`${organ.id}-${asset}`}
       src={`/anatomy/${organ.id}/${asset}.webp`}
@@ -104,7 +135,7 @@ function LanguageSwitcher({ locale, t }: { locale: LocaleConfig; t: UiDictionary
   return (
     <div className="language-switcher" title={t.language.label}>
       <Globe size={16} aria-hidden />
-      <span className="language-current">{locale.nativeName}</span>
+      <span className="language-current">{locale.code.toUpperCase()}</span>
       <ChevronDown size={14} aria-hidden />
       <select
         aria-label={t.language.choose}
@@ -123,12 +154,28 @@ function LanguageSwitcher({ locale, t }: { locale: LocaleConfig; t: UiDictionary
   );
 }
 
-export function AnatomyApp({ locale, dictionary }: { locale: LocaleConfig; dictionary: Dictionary }) {
+const SAMPLE_FATTY_LIVER_TEXT = "Grade 2 fatty liver. ALT is 180 U/L";
+
+export function AnatomyApp({
+  locale,
+  dictionary,
+  initialFinding,
+  initialUpload = false,
+  initialOrgan,
+  initialSample,
+}: {
+  locale: LocaleConfig;
+  dictionary: Dictionary;
+  initialFinding?: string;
+  initialUpload?: boolean;
+  initialOrgan?: OrganId;
+  initialSample?: "fatty-liver-2";
+}) {
   const t = dictionary.ui;
   const organs = useMemo(() => buildOrgans(dictionary.organs), [dictionary.organs]);
   const organById = useMemo(() => indexOrgans(organs), [organs]);
 
-  const [organId, setOrganId] = useState<OrganId>("heart");
+  const [organId, setOrganId] = useState<OrganId>(initialOrgan ?? "liver");
   const [autoRotate, setAutoRotate] = useState(true);
   const [compare, setCompare] = useState(false);
   const [modal, setModal] = useState<Modal>(null);
@@ -136,12 +183,19 @@ export function AnatomyApp({ locale, dictionary }: { locale: LocaleConfig; dicti
   const [mobileLibrary, setMobileLibrary] = useState(false);
   const [quizActive, setQuizActive] = useState(false);
   const [liverPanelMode, setLiverPanelMode] = useState<LiverPanelMode>("learn");
-  const [liverLayer, setLiverLayer] = useState<"overview" | "vascular" | "biliary">("overview");
+  const [liverLayer, setLiverLayer] = useState<LiverLayer>("overview");
   const [liverReportVisual, setLiverReportVisual] = useState<LiverReportVisualState>(EMPTY_LIVER_REPORT_VISUAL);
+  const [clinicalEffects, setClinicalEffects] = useState<ClinicalVisualEffect[]>(
+    () => (initialFinding === "segment-6" ? [SEGMENT_6_EFFECT] : []),
+  );
+  const [appliedClinicalReport, setAppliedClinicalReport] = useState<AuditedClinicalReport | null>(null);
+  const [reportFocusNonce, setReportFocusNonce] = useState(0);
+  const [uploadModalOpen, setUploadModalOpen] = useState(initialUpload);
   const [liverReportDialogOpen, setLiverReportDialogOpen] = useState(false);
   const liverReportOpenRef = useRef<HTMLButtonElement>(null);
   const liverReportDialogReturnRef = useRef<HTMLElement | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const liverReportPanelRef = useRef<HTMLDivElement>(null);
   const clearLiverReportVisual = useCallback(() => setLiverReportVisual(EMPTY_LIVER_REPORT_VISUAL), []);
   const closeLiverReportDialog = useCallback(() => setLiverReportDialogOpen(false), []);
   const liverReportForm = useLiverReportForm(clearLiverReportVisual);
@@ -165,6 +219,36 @@ export function AnatomyApp({ locale, dictionary }: { locale: LocaleConfig; dicti
     );
   }, [organId]);
 
+  useEffect(() => {
+    if (!reportFocusNonce || liverPanelMode !== "report") return;
+    contentRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    const panel = liverReportPanelRef.current ?? document.getElementById("liver-report-panel");
+    panel?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    if (panel instanceof HTMLElement) {
+      panel.focus({ preventScroll: true });
+    }
+  }, [reportFocusNonce, liverPanelMode]);
+
+  const revealReportTab = useCallback(() => {
+    setLiverPanelMode("report");
+    setReportFocusNonce((current) => current + 1);
+  }, []);
+
+  const applyClinicalEffects = useCallback((effects: ClinicalVisualEffect[], report?: AuditedClinicalReport) => {
+    setClinicalEffects(effects);
+    if (report) setAppliedClinicalReport(report);
+    const nextLayer = inferLiverLayer(effects);
+    if (nextLayer) setLiverLayer(nextLayer);
+    revealReportTab();
+  }, [revealReportTab]);
+
+  useEffect(() => {
+    if (!initialSample) return;
+    const report = auditRawReport(SAMPLE_FATTY_LIVER_TEXT);
+    const effects = mapFindingsToVisualEffects(report);
+    applyClinicalEffects(effects, report);
+  }, [applyClinicalEffects, initialSample]);
+
   const selectOrgan = (id: OrganId) => {
     if (organById[id].illustrated) {
       ["organ", "microscopic", "compare", "location"].forEach((asset) => {
@@ -179,6 +263,8 @@ export function AnatomyApp({ locale, dictionary }: { locale: LocaleConfig; dicti
     setLiverPanelMode("learn");
     setLiverLayer("overview");
     setLiverReportVisual(EMPTY_LIVER_REPORT_VISUAL);
+    setClinicalEffects([]);
+    setAppliedClinicalReport(null);
     setLiverReportDialogOpen(false);
   };
 
@@ -198,10 +284,9 @@ export function AnatomyApp({ locale, dictionary }: { locale: LocaleConfig; dicti
   return (
     <main className="app-shell">
       <header className="topbar">
-        <button className="brand" type="button" onClick={() => selectOrgan("heart")} aria-label={t.brand.home}>
-          <strong>Anatomy Atelier<sup>✦</sup></strong>
-          <em>{t.brand.tagline}</em>
-        </button>
+        <a className="brand" href={`/${locale.code}`} aria-label={t.brand.home}>
+          <strong>Anatomy Care<sup>✦</sup></strong>
+        </a>
         <nav className="main-nav" aria-label="Primary navigation">
           <button className="active"><Compass size={17} /> <span>{t.nav.explore}</span></button>
           <button><BrainCircuit size={17} /> <span>{t.nav.systems}</span></button>
@@ -265,9 +350,23 @@ export function AnatomyApp({ locale, dictionary }: { locale: LocaleConfig; dicti
           liverLayer={liverLayer}
           onLiverLayerChange={setLiverLayer}
           showLiverLayers={organId === "liver" && liverPanelMode === "learn" && !liverReportDialogOpen}
+          activeVisualEffects={organId === "liver" ? clinicalEffects : []}
         />
 
         <aside className={`info-panel ${isLiverReportMode ? "liver-report-mode" : ""}`} ref={contentRef}>
+          {organId === "liver" && (
+            <div className="clinical-report-upload-toolbar">
+              <button
+                type="button"
+                className="clinical-report-upload-trigger"
+                aria-haspopup="dialog"
+                aria-expanded={uploadModalOpen}
+                onClick={() => setUploadModalOpen(true)}
+              >
+                Upload Clinical Report
+              </button>
+            </div>
+          )}
           {organId === "liver" && (
             <div className="info-panel-tabs" role="tablist" aria-label="Liver panel views">
               {(["learn", "report"] as const).map((mode) => (
@@ -293,7 +392,20 @@ export function AnatomyApp({ locale, dictionary }: { locale: LocaleConfig; dicti
             </div>
           )}
           {organId === "liver" && liverPanelMode === "report" ? (
-            <div id="liver-report-panel" role="tabpanel" aria-labelledby="liver-tab-report">
+            <div
+              id="liver-report-panel"
+              ref={liverReportPanelRef}
+              role="tabpanel"
+              aria-labelledby="liver-tab-report"
+              tabIndex={-1}
+            >
+              {appliedClinicalReport && (
+                <AppliedClinicalAuditSummary
+                  report={appliedClinicalReport}
+                  effects={clinicalEffects}
+                  onEditAudit={() => setUploadModalOpen(true)}
+                />
+              )}
               <LiverReportCompactSummary
                 form={liverReportForm}
                 visualApplied={liverReportVisual.applied}
@@ -331,6 +443,11 @@ export function AnatomyApp({ locale, dictionary }: { locale: LocaleConfig; dicti
                 <button onClick={() => { setQuizActive(true); setModal(null); }}><CircleHelp size={15} /> {t.info.quiz}</button>
                 <button onClick={() => setCompare(!compare)} className={compare ? "active" : ""}><Share2 size={15} /> {t.info.compare}</button>
               </div>
+            </div>
+          )}
+          {organId === "liver" && (
+            <div className="mt-4">
+              <EducationalContextPanel effects={clinicalEffects} />
             </div>
           )}
         </aside>
@@ -405,6 +522,13 @@ export function AnatomyApp({ locale, dictionary }: { locale: LocaleConfig; dicti
           returnFocusRef={liverReportDialogReturnRef}
         />
       )}
+      <ReportUploadModal
+        open={uploadModalOpen}
+        onClose={() => setUploadModalOpen(false)}
+        onApplyEffects={applyClinicalEffects}
+        onRevealReportTab={revealReportTab}
+        savedReport={appliedClinicalReport}
+      />
       {mobileLibrary && <button className="drawer-backdrop" aria-label={t.library.close} onClick={() => setMobileLibrary(false)} />}
     </main>
   );

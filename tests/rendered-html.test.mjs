@@ -23,15 +23,25 @@ async function render(path = "/en") {
   );
 }
 
-test("server-renders the anatomy application shell", async () => {
+test("server-renders the anatomy landing page", async () => {
   const response = await render("/en");
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
 
   const html = await response.text();
-  assert.match(html, /Anatomy Atelier/i);
+  assert.match(html, /Anatomy Care/i);
   assert.match(html, /Learn anatomy like an artist/i);
-  assert.match(html, /application-name" content="Anatomy Atelier"/i);
+  assert.match(html, /Unstructured Clinical Reports to Interactive 3D Anatomy/i);
+  assert.match(html, /application-name" content="Anatomy Care"/i);
+});
+
+test("server-renders the interactive explorer shell", async () => {
+  const response = await render("/en/explore");
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
+
+  const html = await response.text();
+  assert.match(html, /Anatomy Care/i);
 
   const ssrAssetsDir = new URL("../dist/server/ssr/assets/", import.meta.url);
   const ssrFiles = await readdir(ssrAssetsDir);
@@ -40,7 +50,7 @@ test("server-renders the anatomy application shell", async () => {
   const bundle = await readFile(new URL(anatomyBundle, ssrAssetsDir), "utf8");
   assert.match(bundle, /className: "app-shell"/);
   assert.match(bundle, /info-panel/);
-  assert.match(bundle, /className: "viewer-shell"/);
+  assert.match(bundle, /className:.*viewer-shell/);
   assert.match(bundle, /organ-library/);
   assert.match(bundle, /t\.library\.title/);
   assert.match(bundle, /t\.info\.keyFacts/);
@@ -64,6 +74,8 @@ test("liver report source includes required educational copy", async () => {
   assert.match(anatomyApp, /aria-selected/);
   assert.match(anatomyApp, /LiverReportEntryDialog/);
   assert.match(anatomyApp, /LiverReportCompactSummary/);
+  assert.match(anatomyApp, /AppliedClinicalAuditSummary/);
+  assert.match(anatomyApp, /revealReportTab/);
   assert.doesNotMatch(anatomyApp, /openLiverReportDialog\(liverReportTabRef/);
   assert.doesNotMatch(anatomyApp, /if \(mode === "report"\) openLiverReportDialog/);
   assert.match(dialog, /role="dialog"/);
@@ -72,6 +84,7 @@ test("liver report source includes required educational copy", async () => {
   assert.match(dialog, /focusReturnTarget/);
   assert.match(panel, /Open liver report/);
   assert.match(panel, /Edit report/);
+  assert.match(panel, /Edit Audit Data/);
   assert.match(panel, /Completed tests/);
   assert.match(panel, /Abnormal results/);
   assert.match(panel, /InfoPopover id=\{test\.id\}/);

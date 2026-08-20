@@ -19,7 +19,8 @@ export type LiverEducationalLayer = "overview" | "vascular" | "biliary";
 export type LiverCameraPresetId =
   | "liver-anterior-right"
   | "liver-anterior-left"
-  | "liver-porta-region";
+  | "liver-porta-region"
+  | "liver-posterior-right";
 
 export type LiverCameraPreset = {
   id: LiverCameraPresetId;
@@ -86,6 +87,11 @@ export const LIVER_CAMERA_PRESETS: Record<LiverCameraPresetId, LiverCameraPreset
     id: "liver-porta-region",
     position: { x: 0.45, y: -0.55, z: 7.0 },
     target: { x: 0.1, y: -0.3, z: 0 },
+  },
+  "liver-posterior-right": {
+    id: "liver-posterior-right",
+    position: { x: -3.1, y: 1.35, z: -5.6 },
+    target: { x: -0.95, y: 0.08, z: -0.12 },
   },
 };
 
@@ -383,7 +389,7 @@ export const LIVER_STRUCTURES: readonly LiverStructure[] = [
     category: "segment",
     availability: "planned",
     target: { kind: "planned" },
-    cameraPreset: null,
+    cameraPreset: "liver-porta-region",
     priority: "P3",
     reportTags: [],
     medicalReviewStatus: "deferred",
@@ -394,7 +400,7 @@ export const LIVER_STRUCTURES: readonly LiverStructure[] = [
     category: "segment",
     availability: "planned",
     target: { kind: "planned" },
-    cameraPreset: null,
+    cameraPreset: "liver-anterior-left",
     priority: "P3",
     reportTags: [],
     medicalReviewStatus: "deferred",
@@ -405,7 +411,7 @@ export const LIVER_STRUCTURES: readonly LiverStructure[] = [
     category: "segment",
     availability: "planned",
     target: { kind: "planned" },
-    cameraPreset: null,
+    cameraPreset: "liver-anterior-left",
     priority: "P3",
     reportTags: [],
     medicalReviewStatus: "deferred",
@@ -416,7 +422,7 @@ export const LIVER_STRUCTURES: readonly LiverStructure[] = [
     category: "segment",
     availability: "planned",
     target: { kind: "planned" },
-    cameraPreset: null,
+    cameraPreset: "liver-anterior-left",
     priority: "P3",
     reportTags: [],
     medicalReviewStatus: "deferred",
@@ -427,7 +433,7 @@ export const LIVER_STRUCTURES: readonly LiverStructure[] = [
     category: "segment",
     availability: "planned",
     target: { kind: "planned" },
-    cameraPreset: null,
+    cameraPreset: "liver-anterior-left",
     priority: "P3",
     reportTags: [],
     medicalReviewStatus: "deferred",
@@ -438,7 +444,7 @@ export const LIVER_STRUCTURES: readonly LiverStructure[] = [
     category: "segment",
     availability: "planned",
     target: { kind: "planned" },
-    cameraPreset: null,
+    cameraPreset: "liver-anterior-right",
     priority: "P3",
     reportTags: [],
     medicalReviewStatus: "deferred",
@@ -449,7 +455,7 @@ export const LIVER_STRUCTURES: readonly LiverStructure[] = [
     category: "segment",
     availability: "planned",
     target: { kind: "planned" },
-    cameraPreset: null,
+    cameraPreset: "liver-posterior-right",
     priority: "P3",
     reportTags: [],
     medicalReviewStatus: "deferred",
@@ -460,7 +466,7 @@ export const LIVER_STRUCTURES: readonly LiverStructure[] = [
     category: "segment",
     availability: "planned",
     target: { kind: "planned" },
-    cameraPreset: null,
+    cameraPreset: "liver-posterior-right",
     priority: "P3",
     reportTags: [],
     medicalReviewStatus: "deferred",
@@ -471,7 +477,7 @@ export const LIVER_STRUCTURES: readonly LiverStructure[] = [
     category: "segment",
     availability: "planned",
     target: { kind: "planned" },
-    cameraPreset: null,
+    cameraPreset: "liver-anterior-right",
     priority: "P3",
     reportTags: [],
     medicalReviewStatus: "deferred",

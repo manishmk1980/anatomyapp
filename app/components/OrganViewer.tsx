@@ -18,6 +18,8 @@ import type { Hotspot, Organ } from "../i18n/merge";
 import { format, type UiDictionary } from "../i18n/types";
 import type { AnatomyViewer } from "../lib/three/viewer";
 import { EMPTY_LIVER_REPORT_VISUAL, type LiverReportVisualState } from "../lib/liver-report-visual";
+import type { ClinicalVisualEffect } from "../lib/types/clinical-report";
+import { anatomyPinLabel } from "../lib/clinical-visual-reaction";
 import {
   buildLayerEducationalHotspots,
   semanticIdForHotspot,
@@ -38,6 +40,7 @@ type Props = {
   liverLayer?: LiverEducationalLayer;
   onLiverLayerChange?: (layer: LiverEducationalLayer) => void;
   showLiverLayers?: boolean;
+  activeVisualEffects?: ClinicalVisualEffect[];
 };
 
 /** Fisher–Yates. The quiz asks for every structure once, in a fresh order. */
@@ -186,6 +189,7 @@ export function OrganViewer({
   liverLayer = "overview",
   onLiverLayerChange,
   showLiverLayers = false,
+  activeVisualEffects = [],
 }: Props) {
   const mountRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<AnatomyViewer | null>(null);
@@ -195,6 +199,7 @@ export function OrganViewer({
   const reportVisualRef = useRef(reportVisual);
   const reportViewRef = useRef(true);
   const liverLayerRef = useRef(liverLayer);
+  const activeVisualEffectsRef = useRef(activeVisualEffects);
   const prevOrganIdRef = useRef(organ.id);
   const prevLiverLayerRef = useRef(liverLayer);
   const [selected, setSelected] = useState<Hotspot | null>(null);
@@ -254,6 +259,9 @@ export function OrganViewer({
   useEffect(() => {
     liverLayerRef.current = liverLayer;
   }, [liverLayer]);
+  useEffect(() => {
+    activeVisualEffectsRef.current = activeVisualEffects;
+  }, [activeVisualEffects]);
 
   const educationalHotspots = useMemo(() => {
     if (organ.id !== "liver") return organ.hotspots;
@@ -294,10 +302,13 @@ export function OrganViewer({
         onAuthorPoint: (point) => authorRef.current(point),
       });
       viewer = activeViewer;
-        viewerRef.current = activeViewer;
+      viewerRef.current = activeViewer;
       activeViewer.setCanvasLabel(canvasLabelRef.current);
       activeViewer.setAutoRotate(autoRotateRef.current);
       activeViewer.setAuthoring(authoringRef.current);
+      activeViewer.setClinicalVisualEffects(activeVisualEffectsRef.current);
+      activeViewer.attachCallout(calloutNodeRef.current);
+      activeViewer.attachClinicalPin(clinicalPinNodeRef.current);
       const current = organRef.current;
       const initialHotspots = current.id === "liver"
         ? buildLayerEducationalHotspots(liverLayerRef.current, current.hotspots)
@@ -307,6 +318,7 @@ export function OrganViewer({
         const visual = reportVisualRef.current;
         activeViewer.setReportVisualState(visual.applied ? visual : null);
         activeViewer.setReportViewEnabled(reportViewRef.current && visual.applied);
+        activeViewer.setClinicalVisualEffects(activeVisualEffectsRef.current);
       }).catch(() => {
         setLoading(false);
         setProgress(0);
@@ -331,6 +343,7 @@ export function OrganViewer({
       const live = visual.applied && organ.id === "liver";
       viewer.setReportVisualState(live ? visual : null);
       viewer.setReportViewEnabled(reportViewRef.current && live);
+      viewer.setClinicalVisualEffects(activeVisualEffectsRef.current);
     }).catch(() => {
       setLoading(false);
       setProgress(0);
@@ -364,12 +377,24 @@ export function OrganViewer({
   useEffect(() => {
     viewerRef.current?.setReportViewEnabled(reportViewEnabled && reportVisual.applied && organ.id === "liver");
   }, [reportViewEnabled, reportVisual.applied, organ.id]);
+  useEffect(() => {
+    viewerRef.current?.setClinicalVisualEffects(activeVisualEffects);
+  }, [activeVisualEffects]);
 
 
   // The viewer drives the callout's position directly, so a spinning model
   // never costs a React render.
+  const calloutNodeRef = useRef<HTMLDivElement | null>(null);
+  const clinicalPinNodeRef = useRef<HTMLDivElement | null>(null);
+
   const calloutRef = useCallback((node: HTMLDivElement | null) => {
+    calloutNodeRef.current = node;
     viewerRef.current?.attachCallout(node);
+  }, []);
+
+  const clinicalPinRef = useCallback((node: HTMLDivElement | null) => {
+    clinicalPinNodeRef.current = node;
+    viewerRef.current?.attachClinicalPin(node);
   }, []);
 
   const handleTool = (tool: string) => {
@@ -382,10 +407,15 @@ export function OrganViewer({
     if (tool === "layers") setActiveTool(viewer.toggleLayers() ? tool : null);
     if (tool === "compare") onCompare();
     if (tool === "reset") {
+      viewer.clearClinicalVisualEffects();
       viewer.reset();
       setActiveTool(null);
     }
   };
+
+  const clinicalPinLabel = organ.id === "liver" && activeVisualEffects.length > 0
+    ? anatomyPinLabel(activeVisualEffects)
+    : null;
 
   const tools = [
     { id: "rotate", label: t.tools.rotate, icon: RotateCcw },
@@ -405,6 +435,21 @@ export function OrganViewer({
       <div className="viewer-stage">
       <div className="viewer-glow" style={{ "--organ-accent": organ.accent } as React.CSSProperties} />
       <div ref={mountRef} className="three-mount" />
+
+      {clinicalPinLabel && !quizActive && (
+        <>
+          <div className="clinical-anatomy-pin" ref={clinicalPinRef} data-side="right">
+            <span className="clinical-anatomy-pin-body">
+              <i className="clinical-anatomy-pin-dot" aria-hidden />
+              <strong>{clinicalPinLabel}</strong>
+            </span>
+          </div>
+          <div className="clinical-hud-badge" role="status">
+            <span className="clinical-hud-badge-kicker">Live overlay</span>
+            <strong>{clinicalPinLabel}</strong>
+          </div>
+        </>
+      )}
 
       <div className="viewer-tools" aria-label={t.tools.label}>
         {tools.map(({ id, label, icon: Icon }) => (
@@ -474,7 +519,7 @@ export function OrganViewer({
         </div>
       )}
 
-      {!quizActive && (
+      {!quizActive && !clinicalPinLabel && (
       <aside className="tip-note" aria-label={t.viewer.tip}>
         <span><Sparkles size={15} /> {t.viewer.tip}</span>
         <p>{t.viewer.tipDrag}<br />{t.viewer.tipScroll}<br />{t.viewer.tipClick}</p>

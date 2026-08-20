@@ -6,6 +6,11 @@ import {
   buildLiverReportVisualState,
   type LiverReportVisualState,
 } from "../lib/liver-report-visual";
+import {
+  clinicalBannerFromReport,
+  formatLabPill,
+} from "../lib/clinical-visual-reaction";
+import type { AuditedClinicalReport, ClinicalVisualEffect } from "../lib/types/clinical-report";
 import { InfoPopover, InfoPopoverProvider } from "./InfoPopover";
 import { LiverReportDialog } from "./LiverReportDialog";
 
@@ -602,7 +607,52 @@ function formatReportDate(value: string) {
   if (!value) return "Not set";
   const parsed = new Date(`${value}T12:00:00`);
   if (Number.isNaN(parsed.getTime())) return value;
-  return parsed.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+  return new Intl.DateTimeFormat("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(parsed);
+}
+
+export function AppliedClinicalAuditSummary({
+  report,
+  effects,
+  onEditAudit,
+}: {
+  report: AuditedClinicalReport;
+  effects: ClinicalVisualEffect[];
+  onEditAudit: () => void;
+}) {
+  const banner = clinicalBannerFromReport(report, effects);
+  const pills = report.labs.map((lab) => formatLabPill(lab.parameter, lab.value, lab.unit, lab.status));
+  const imaging = report.imagingFindings.map((finding) => finding.description).filter(Boolean);
+
+  return (
+    <section className="applied-clinical-summary" aria-label="Applied clinical audit">
+      <p className="applied-clinical-banner" role="status">{banner}</p>
+      {pills.length > 0 && (
+        <ul className="applied-clinical-pills" aria-label="Active laboratory parameters">
+          {pills.map((pill) => (
+            <li key={pill}>{pill}</li>
+          ))}
+        </ul>
+      )}
+      {imaging.length > 0 && (
+        <ul className="applied-clinical-findings">
+          {imaging.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      )}
+      {report.recommendedImagingNote && !imaging.includes(report.recommendedImagingNote) && (
+        <p className="applied-clinical-note">{report.recommendedImagingNote}</p>
+      )}
+      <button type="button" className="liver-report-open-btn" onClick={onEditAudit}>
+        Edit Audit Data
+      </button>
+    </section>
+  );
 }
 
 export function LiverReportCompactSummary({
