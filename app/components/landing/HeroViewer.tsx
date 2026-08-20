@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { ArrowRight, X } from "lucide-react";
 import { heroOrganById, type HeroOrganConfig, type HeroOrganId } from "../../lib/landing-hero-organs";
@@ -39,12 +39,8 @@ function detectRenderMode(): "3d-full" | "3d-lite" | "2d" {
 }
 
 export function HeroViewer({ locale, onExploreOrgan }: Props) {
-  const [renderMode, setRenderMode] = useState<"3d-full" | "3d-lite" | "2d" | null>(null);
+  const [renderMode] = useState<"3d-full" | "3d-lite" | "2d">(() => detectRenderMode());
   const [selectedId, setSelectedId] = useState<HeroOrganId | null>(null);
-
-  useEffect(() => {
-    setRenderMode(detectRenderMode());
-  }, []);
 
   const selected = selectedId ? heroOrganById[selectedId] : null;
 
@@ -62,9 +58,6 @@ export function HeroViewer({ locale, onExploreOrgan }: Props) {
   const lowDetail = renderMode === "3d-lite";
 
   const viewport = useMemo(() => {
-    if (renderMode === null) {
-      return <div className="hero-viewport-loading" role="status">Preparing 3D anatomy…</div>;
-    }
     if (renderMode === "2d") {
       return (
         <HeroFallback2D
@@ -84,7 +77,7 @@ export function HeroViewer({ locale, onExploreOrgan }: Props) {
   }, [handleExplore, handleSelect, lowDetail, renderMode, selectedId]);
 
   return (
-    <div className="hero-viewport" data-render-mode={renderMode ?? "pending"}>
+    <div className="hero-viewport" data-render-mode={renderMode}>
       <div className="hero-viewport-stage">{viewport}</div>
 
       {selected && renderMode !== "2d" && (

@@ -124,7 +124,9 @@ export function ReportUploadModal({
 
   useEffect(() => {
     if (!open || !savedReport) return;
-    setAudited((current) => current ?? savedReport);
+    queueMicrotask(() => {
+      setAudited((current) => current ?? savedReport);
+    });
   }, [open, savedReport]);
 
   const buildInput = (): RawIngestionInput => {

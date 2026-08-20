@@ -246,7 +246,9 @@ export function AnatomyApp({
     if (!initialSample) return;
     const report = auditRawReport(SAMPLE_FATTY_LIVER_TEXT);
     const effects = mapFindingsToVisualEffects(report);
-    applyClinicalEffects(effects, report);
+    queueMicrotask(() => {
+      applyClinicalEffects(effects, report);
+    });
   }, [applyClinicalEffects, initialSample]);
 
   const selectOrgan = (id: OrganId) => {

@@ -192,6 +192,8 @@ export function OrganViewer({
   activeVisualEffects = [],
 }: Props) {
   const mountRef = useRef<HTMLDivElement>(null);
+  const calloutNodeRef = useRef<HTMLDivElement | null>(null);
+  const clinicalPinNodeRef = useRef<HTMLDivElement | null>(null);
   const viewerRef = useRef<AnatomyViewer | null>(null);
   const organRef = useRef(organ);
   const autoRotateRef = useRef(autoRotate);
@@ -382,21 +384,6 @@ export function OrganViewer({
   }, [activeVisualEffects]);
 
 
-  // The viewer drives the callout's position directly, so a spinning model
-  // never costs a React render.
-  const calloutNodeRef = useRef<HTMLDivElement | null>(null);
-  const clinicalPinNodeRef = useRef<HTMLDivElement | null>(null);
-
-  const calloutRef = useCallback((node: HTMLDivElement | null) => {
-    calloutNodeRef.current = node;
-    viewerRef.current?.attachCallout(node);
-  }, []);
-
-  const clinicalPinRef = useCallback((node: HTMLDivElement | null) => {
-    clinicalPinNodeRef.current = node;
-    viewerRef.current?.attachClinicalPin(node);
-  }, []);
-
   const handleTool = (tool: string) => {
     const viewer = viewerRef.current;
     if (!viewer) return;
@@ -438,7 +425,7 @@ export function OrganViewer({
 
       {clinicalPinLabel && !quizActive && (
         <>
-          <div className="clinical-anatomy-pin" ref={clinicalPinRef} data-side="right">
+          <div className="clinical-anatomy-pin" ref={clinicalPinNodeRef} data-side="right">
             <span className="clinical-anatomy-pin-body">
               <i className="clinical-anatomy-pin-dot" aria-hidden />
               <strong>{clinicalPinLabel}</strong>
@@ -527,7 +514,7 @@ export function OrganViewer({
       )}
 
       {selected && !quizActive && (
-        <div className="hotspot-callout" ref={calloutRef} data-side="right">
+        <div className="hotspot-callout" ref={calloutNodeRef} data-side="right">
           <div className={`callout-body${selected.id.startsWith("report-") ? " report-callout" : ""}`} style={{ "--hotspot-color": selected.color } as React.CSSProperties}>
             <button className="callout-close" type="button" onClick={() => viewerRef.current?.clearSelection()} aria-label={t.modal.close}>
               <X size={13} />
